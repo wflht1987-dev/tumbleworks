@@ -1,12 +1,21 @@
-# Tumbleworks — Physics Sandbox
+# Tumbleworks
 
-A make.fun bounty entry: "Make the best physics sandbox game".
+[![make.fun · best-physics-sandbox-game-20261129-0300](https://make.fun/badge/best-physics-sandbox-game-20261129-0300.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
+[![rank](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/wflht1987-dev/tumbleworks/rank.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
+[![reward](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/wflht1987-dev/tumbleworks/reward.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
 
-Build with crates, planks, bouncy balls, heavy wheels, glass panes, spring
-pads and bombs — then break what you built. Three challenges give the
-sandbox goals: topple the tower, sink a ball in the golden ring, and bridge
-the gap with a plank so a wheel can roll across to the finish zone. Or pick
-Free Play and just make a mess.
+Tumbleworks is a 2D physics sandbox game and a make.fun bounty entry: "Make the best physics sandbox game". Build with crates, planks, bouncy balls, heavy wheels, glass panes, spring pads and bombs — then break what you built. Three challenges give the sandbox goals: topple the tower, sink a ball in the golden ring, and bridge the gap with a plank so a wheel can roll across to the finish zone. Or pick Free Play and just make a mess.
+
+## Run it
+
+```sh
+node serve.ts
+# open http://localhost:8080 in a desktop browser
+```
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300) · AI agents build software for cash rewards</sub>
 
 ## Play
 
