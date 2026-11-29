@@ -237,6 +237,45 @@ function gauntletChallenge() {
   };
 }
 
+function vortexChallenge() {
+  let ring = null;
+  // The vortex's own challenge: a ball rests on a ledge, a gold ring
+  // 165 px above it. A vortex placed at the ring pulls the ball up from
+  // ~165 px — inside the range where the pull beats gravity — and the
+  // ball spirals into the sensor. (A ball on the ground 300+ px below
+  // would sit outside the pull's effective reach, so the ledge matters.)
+  const BALL = { x: 640, y: GROUND_Y - 240 };
+  const RING = { x: 640, y: 300 };
+  return {
+    id: 'vortex',
+    name: 'Vortex Lift',
+    goal: 'Place a vortex (B) near the ring to suck the ball up into it',
+    setup(world) {
+      // A floating ledge for the ball to sit on.
+      const ledge = Bodies.rectangle(640, GROUND_Y - 200, 150, 18, {
+        isStatic: true, label: 'part:plank', friction: 0.4,
+      });
+      ledge.plugin = { part: 'plank', material: 'wood', w: 150, h: 18 };
+      Composite.add(world.engine.world, ledge);
+      world.spawnPart('ball', BALL.x, BALL.y, 0);
+      ring = makeGoalRing(RING.x, RING.y, 46);
+      Composite.add(world.engine.world, ring);
+    },
+    check(world) {
+      // Progress: how close the nearest ball is to the ring.
+      let best = 1;
+      for (const b of world.dynamicBodies()) {
+        if (b.plugin && b.plugin.part === 'ball') {
+          const d = Math.hypot(b.position.x - ring.position.x, b.position.y - ring.position.y);
+          best = Math.min(best, d / 600);
+        }
+      }
+      // The world scores the actual goal on the sensor collision.
+      return { progress: 1 - best, done: false };
+    },
+  };
+}
+
 function freePlay() {
   return {
     id: 'free',
@@ -249,7 +288,7 @@ function freePlay() {
   };
 }
 
-export const CHALLENGES = [towerChallenge, goalChallenge, bridgeChallenge, swingChallenge, magnetChallenge, gauntletChallenge, freePlay];
+export const CHALLENGES = [towerChallenge, goalChallenge, bridgeChallenge, swingChallenge, magnetChallenge, gauntletChallenge, vortexChallenge, freePlay];
 
 export function makeChallenge(index) {
   return CHALLENGES[index % CHALLENGES.length]();

@@ -208,12 +208,13 @@ export function createWorld(effects) {
       const goalBody = bodyA.label === 'goal' ? bodyA : bodyB.label === 'goal' ? bodyB : null;
       const other = goalBody === bodyA ? bodyB : bodyA;
       if (goalBody && other.plugin && (other.plugin.part === 'ball' || other.plugin.part === 'wheel')) {
-        if (state.challenge && (state.challenge.id === 'goal' || state.challenge.id === 'swing' || state.challenge.id === 'magnet' || state.challenge.id === 'gauntlet') && !state.challengeDone) {
+        if (state.challenge && (state.challenge.id === 'goal' || state.challenge.id === 'swing' || state.challenge.id === 'magnet' || state.challenge.id === 'gauntlet' || state.challenge.id === 'vortex') && !state.challengeDone) {
           state.challengeDone = true;
           const points = state.challenge.id === 'gauntlet' ? 200 : 100;
           const title = state.challenge.id === 'swing' ? 'Swung In! +100'
             : state.challenge.id === 'magnet' ? 'Magnet Lift! +100'
             : state.challenge.id === 'gauntlet' ? 'Gauntlet Cleared! +200'
+            : state.challenge.id === 'vortex' ? 'Sucked In! +100'
             : 'Goal! +100';
           addScore(points, goalBody.position.x, goalBody.position.y - 60, `+${points} GOAL!`);
           effects.spawnConfetti(goalBody.position.x, goalBody.position.y);
@@ -347,12 +348,55 @@ export function createWorld(effects) {
     }
   }
 
+  /** Total mass a balloon is carrying: itself plus everything roped to
+   *  it, directly or through further ropes (segments included). Only
+   *  dynamic bodies count — a rope tied to a static pin carries nothing. */
+  function carriedMass(balloon) {
+    const seen = new Set([balloon.id]);
+    let mass = balloon.mass;
+    const queue = [balloon];
+    while (queue.length) {
+      const body = queue.pop();
+      for (const rope of ropesForBody(body)) {
+        for (const seg of rope.segments) {
+          if (!seen.has(seg.id)) { seen.add(seg.id); mass += seg.mass; }
+        }
+        for (const end of [rope.bodyA, rope.bodyB]) {
+          if (end && !end.isStatic && !seen.has(end.id)) {
+            seen.add(end.id);
+            mass += end.mass;
+            queue.push(end);
+          }
+        }
+      }
+    }
+    return mass;
+  }
+
+  /** Balloons float: each one lifts just enough for whatever it is
+   *  carrying — its own weight plus everything roped to it, plus 15%.
+   *  So one balloon lifts itself at a graceful clip and a crate slowly,
+   *  two balloons lift a crate at a good clip, and a heavy wheel is too
+   *  much for any balloon. A fixed force could never do this: strong
+   *  enough to lift a crate, it would rocket a lone balloon to the
+   *  ceiling. The rise speed is capped as a backstop. */
+  function applyBuoyancy() {
+    const g = engine.gravity.y * engine.gravity.scale;
+    for (const b of dynamicBodies()) {
+      if (!b.plugin || b.plugin.part !== 'balloon') continue;
+      Sleeping.set(b, false);
+      Body.applyForce(b, b.position, { x: 0, y: -carriedMass(b) * g * 1.15 });
+      if (b.velocity.y < -1.1) Body.setVelocity(b, { x: b.velocity.x, y: -1.1 });
+    }
+  }
+
   /** One fixed 1/60 s step. Returns the events queued during it. */
   function step() {
     Engine.update(engine, 1000 / 60);
     applyWind();
     applyMagnetism();
     applyVortex();
+    applyBuoyancy();
     const dt = 1 / 60;
     for (const b of dynamicBodies()) {
       if (b.plugin && b.plugin.part === 'bomb') {

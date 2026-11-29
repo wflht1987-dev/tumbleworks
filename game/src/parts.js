@@ -51,6 +51,12 @@ export function makePartBody(partId, x, y, angle) {
     body = Bodies.circle(x, y, part.size[0], { ...opts, isStatic: true });
     body.plugin = body.plugin || {};
     body.plugin.range = 320;
+  } else if (part.kind === 'balloon') {
+    // A balloon is a light dynamic circle: the world gives it lift each
+    // step (see applyBuoyancy), so it floats up — and, roped to a load,
+    // it can carry that load up with it. High air drag keeps the rise
+    // graceful instead of rocketing to the ceiling.
+    body = Bodies.circle(x, y, part.size[0], { ...opts, frictionAir: 0.05 });
   } else {
     body = Bodies.rectangle(x, y, part.size[0], part.size[1], opts);
   }
@@ -58,7 +64,7 @@ export function makePartBody(partId, x, y, angle) {
   body.plugin = body.plugin || {};
   body.plugin.part = partId;
   body.plugin.material = part.material;
-  if (part.kind === 'circle' || part.kind === 'pin' || part.kind === 'magnet' || part.kind === 'vortex') {
+  if (part.kind === 'circle' || part.kind === 'pin' || part.kind === 'magnet' || part.kind === 'vortex' || part.kind === 'balloon') {
     body.plugin.r = part.size[0];
   } else {
     body.plugin.w = part.size[0];

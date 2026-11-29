@@ -50,7 +50,7 @@ export function stageShot(name, world, effects, input) {
 
   if (name === 'vehicle') {
     world.clearAll();
-    const challenge = makeChallenge(6);
+    const challenge = makeChallenge(7);
     world.setChallenge(challenge);
     // A ramp sloping down to the right, a cart on top of it, crates to crash into.
     const ramp = Bodies.rectangle(450, 610, 460, 20, {
@@ -128,6 +128,19 @@ export function stageShot(name, world, effects, input) {
   world.spawnPart('magnet', 880, 300, 0);
   world.spawnPart('wheel', 880, 410, 0);
   runTicks(world, effects, 1.8);
+  // A balloon roped to a crate, lifting it: the new mechanic in frame.
+  // Placed AFTER the staging ticks, so the shot catches them exactly as
+  // put down — a fresh rope's end segments sit inside the bodies they
+  // tie to, and the solver's first-tick shove would fling the light
+  // balloon across the frame before the shutter.
+  const balloon = world.spawnPart('balloon', 180, 380, 0);
+  const liftCrate = world.spawnPart('crate', 180, 480, 0);
+  if (balloon && liftCrate) {
+    world.addRope(
+      { body: balloon, local: { x: 0, y: 0 } },
+      { body: liftCrate, local: { x: 0, y: 0 } },
+    );
+  }
   input.selectTool('rope');
   return { banner: null, best: Math.max(world.state.score, 0) };
 }
