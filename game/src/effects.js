@@ -29,6 +29,22 @@ export function createEffects() {
     }
   }
 
+  function spawnWind(x, y, angle) {
+    const speed = 320 + Math.random() * 160;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 0.35 + Math.random() * 0.2,
+      maxLife: 0.55,
+      size: 2 + Math.random() * 2,
+      color: 'rgba(216, 243, 239, 0.8)',
+      gravity: 0,
+      drag: 1,
+      streak: true,
+    });
+  }
+
   function spawnDust(x, y, count = 6) {
     for (let i = 0; i < count; i += 1) {
       particles.push({
@@ -111,7 +127,16 @@ export function createEffects() {
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.fillStyle = p.color;
-      if (p.spin !== undefined) {
+      if (p.streak) {
+        // A wind streak: a short line along its motion.
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = p.size;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - p.vx * 0.045, p.y - p.vy * 0.045);
+        ctx.stroke();
+      } else if (p.spin !== undefined) {
         ctx.translate(p.x, p.y);
         ctx.rotate(p.angle);
         ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
@@ -137,5 +162,5 @@ export function createEffects() {
     }
   }
 
-  return { spawnBurst, spawnDust, spawnConfetti, addFloat, addShake, update, shakeOffset, draw, particles, floats };
+  return { spawnBurst, spawnDust, spawnConfetti, spawnWind, addFloat, addShake, update, shakeOffset, draw, particles, floats };
 }

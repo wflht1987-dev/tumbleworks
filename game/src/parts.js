@@ -2,7 +2,7 @@
 // shape, material physics and a label the world can read later.
 import { MATERIALS, PARTS } from './config.js';
 
-const { Bodies, Body } = window.Matter;
+const { Bodies, Body, Constraint } = window.Matter;
 
 export function partById(id) {
   return PARTS.find((p) => p.id === id) || null;
@@ -34,6 +34,12 @@ export function makePartBody(partId, x, y, angle) {
   } else if (part.kind === 'pad') {
     // A spring pad is fixed in place once dropped: it is a launcher, not a toy.
     body = Bodies.rectangle(x, y, part.size[0], part.size[1], { ...opts, isStatic: true });
+  } else if (part.kind === 'pin') {
+    // A pin is a fixed anchor dot: ropes tie to it, and it never moves.
+    body = Bodies.circle(x, y, part.size[0], { ...opts, isStatic: true });
+  } else if (part.kind === 'fan') {
+    // A fan is fixed in place; its angle is its blow direction.
+    body = Bodies.rectangle(x, y, part.size[0], part.size[1], { ...opts, isStatic: true });
   } else {
     body = Bodies.rectangle(x, y, part.size[0], part.size[1], opts);
   }
@@ -41,7 +47,7 @@ export function makePartBody(partId, x, y, angle) {
   body.plugin = body.plugin || {};
   body.plugin.part = partId;
   body.plugin.material = part.material;
-  if (part.kind === 'circle') {
+  if (part.kind === 'circle' || part.kind === 'pin') {
     body.plugin.r = part.size[0];
   } else {
     body.plugin.w = part.size[0];
@@ -100,4 +106,81 @@ export function makeGoalRing(x, y, radius) {
   });
   ring.plugin = { goal: true, radius };
   return ring;
+}
+
+const ROPE_SEG = 14; // px between rope segment centres
+const ROPE_MAX_SEG = 64;
+
+/**
+ * A rope between two anchors. Each anchor is { body, local } (a point on a
+ * body, in that body's local coordinates) or { point } (a fixed point in the
+ * world). The rope is a chain of small bodies joined by stiff constraints,
+ * so it bears weight, sags and swings. Segments share one non-colliding
+ * group, so they never snag on each other. Returns { bodies, constraints }.
+ */
+export function makeRope(start, end, ropeId) {
+  const group = Body.nextGroup(true);
+  const startWorld = start.body
+    ? {
+      x: start.body.position.x + start.local.x * Math.cos(start.body.angle) - start.local.y * Math.sin(start.body.angle),
+      y: start.body.position.y + start.local.x * Math.sin(start.body.angle) + start.local.y * Math.cos(start.body.angle),
+    }
+    : start.point;
+  const endWorld = end.body
+    ? {
+      x: end.body.position.x + end.local.x * Math.cos(end.body.angle) - end.local.y * Math.sin(end.body.angle),
+      y: end.body.position.y + end.local.x * Math.sin(end.body.angle) + end.local.y * Math.cos(end.body.angle),
+    }
+    : end.point;
+  const dist = Math.hypot(endWorld.x - startWorld.x, endWorld.y - startWorld.y);
+  const count = Math.max(2, Math.min(ROPE_MAX_SEG, Math.ceil(dist / ROPE_SEG)));
+  const bodies = [];
+  for (let i = 0; i < count; i += 1) {
+    // End segments sit exactly on the anchors; the rest split the span.
+    const t = count === 1 ? 0 : i / (count - 1);
+    const seg = Bodies.circle(
+      startWorld.x + (endWorld.x - startWorld.x) * t,
+      startWorld.y + (endWorld.y - startWorld.y) * t,
+      4,
+      {
+        label: 'part:rope',
+        density: 0.0004,
+        friction: 0.3,
+        frictionAir: 0.008,
+        collisionFilter: { group },
+      },
+    );
+    seg.plugin = { part: 'rope', ropeId, r: 4 };
+    bodies.push(seg);
+  }
+  const constraints = [];
+  const attach = (anchor, seg) => {
+    if (anchor.body) {
+      return Constraint.create({
+        bodyA: anchor.body, pointA: anchor.local,
+        bodyB: seg, pointB: { x: 0, y: 0 },
+        stiffness: 1, damping: 0.05, length: 0,
+      });
+    }
+    return Constraint.create({
+      pointA: anchor.point,
+      bodyB: seg, pointB: { x: 0, y: 0 },
+      stiffness: 1, damping: 0.05, length: 0,
+    });
+  };
+  constraints.push(attach(start, bodies[0]));
+  for (let i = 0; i < bodies.length - 1; i += 1) {
+    constraints.push(Constraint.create({
+      bodyA: bodies[i], pointA: { x: 0, y: 0 },
+      bodyB: bodies[i + 1], pointB: { x: 0, y: 0 },
+      stiffness: 1, damping: 0.1, length: ROPE_SEG,
+    }));
+  }
+  constraints.push(attach(end, bodies[bodies.length - 1]));
+  for (const c of constraints) {
+    c.plugin = c.plugin || {};
+    c.plugin.rope = true;
+    c.plugin.ropeId = ropeId;
+  }
+  return { bodies, constraints };
 }

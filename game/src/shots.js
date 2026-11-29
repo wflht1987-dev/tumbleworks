@@ -50,7 +50,7 @@ export function stageShot(name, world, effects, input) {
 
   if (name === 'vehicle') {
     world.clearAll();
-    const challenge = makeChallenge(3);
+    const challenge = makeChallenge(4);
     world.setChallenge(challenge);
     // A ramp sloping down to the right, a cart on top of it, crates to crash into.
     const ramp = Bodies.rectangle(450, 610, 460, 20, {
@@ -77,38 +77,51 @@ export function stageShot(name, world, effects, input) {
   }
 
   if (name === 'goal') {
-    loadChallenge(world, 1);
-    // Drop the ball straight into the ring and freeze the frame the moment
-    // it is inside: the sensor fires, confetti bursts, score shows +100.
-    const ball = world.spawnPart('ball', 1080, 140, 0);
-    if (ball) {
-      Body.setVelocity(ball, { x: 0, y: 5 });
+    loadChallenge(world, 3);
+    // Pull the hanging ball up to the left on its rope and let it swing
+    // into the ring: the sensor fires, confetti bursts, score shows +100.
+    const ball = world.dynamicBodies().find((b) => b.plugin && b.plugin.part === 'ball');
+    const rope = world.ropes()[0];
+    if (ball && rope) {
+      // Lay the rope straight from the pin to the release point first, so
+      // the swing starts clean instead of snapping.
+      const pin = { x: 480, y: 140 };
+      const release = { x: 236, y: 51 };
+      Body.setPosition(ball, release);
+      Body.setVelocity(ball, { x: 0, y: 0 });
       Sleeping.set(ball, false);
+      rope.segments.forEach((seg, i) => {
+        const t = rope.segments.length === 1 ? 0 : i / (rope.segments.length - 1);
+        Body.setPosition(seg, {
+          x: pin.x + (release.x - pin.x) * t,
+          y: pin.y + (release.y - pin.y) * t,
+        });
+        Body.setVelocity(seg, { x: 0, y: 0 });
+        Sleeping.set(seg, false);
+      });
     }
     let scored = false;
-    for (let i = 0; i < Math.round(2.2 * TICKS); i += 1) {
+    for (let i = 0; i < Math.round(5 * TICKS); i += 1) {
       const events = world.step();
       effects.update(STEP);
       if (events.some((e) => e.type === 'challengeDone')) {
         scored = true;
         break;
       }
-      if (ball && Math.hypot(ball.position.x - 1080, ball.position.y - 300) < 34) break;
     }
     input.selectPart('ball');
-    return { banner: scored ? { text: 'Goal! +100', until: 9999 } : null, best: Math.max(world.state.score, 0) };
+    return { banner: scored ? { text: 'Swung In! +100', until: 9999 } : null, best: Math.max(world.state.score, 0) };
   }
 
-  // Default: cover. Tower challenge with balls mid-flight and a plank in play.
-  loadChallenge(world, 0);
-  const b1 = world.spawnPart('ball', 300, 110, 0);
-  if (b1) Body.setVelocity(b1, { x: 9, y: -1 });
-  const b2 = world.spawnPart('ball', 950, 90, 0);
-  if (b2) Body.setVelocity(b2, { x: -7, y: -2 });
-  const plank = world.spawnPart('plank', 640, 330, 0.5);
-  if (plank) Body.setVelocity(plank, { x: 1, y: 0 });
-  world.spawnPart('wheel', 180, GROUND_Y - 60, 0);
+  // Default: cover. The swing challenge with a fan blowing: rope, pin,
+  // fan and ring all in frame, a ball mid-flight on the right.
+  loadChallenge(world, 3);
+  world.spawnPart('fan', 300, GROUND_Y - 28, -0.6);
+  const cb1 = world.spawnPart('ball', 1100, 100, 0);
+  if (cb1) Body.setVelocity(cb1, { x: -4, y: 0 });
+  world.spawnPart('ball', 150, GROUND_Y - 60, 0);
+  world.spawnPart('wheel', 1080, GROUND_Y - 60, 0);
   runTicks(world, effects, 1.8);
-  input.selectPart('ball');
+  input.selectTool('rope');
   return { banner: null, best: Math.max(world.state.score, 0) };
 }

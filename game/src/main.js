@@ -11,7 +11,7 @@ import {
   ACTION_MUTE, ACTION_PAUSE, ACTION_SLOWMO, ACTION_UNDO, createInput,
 } from './input.js';
 import { createRenderer } from './render.js';
-import { makeChallenge } from './scenes.js';
+import { CHALLENGES, makeChallenge } from './scenes.js';
 import { stageShot } from './shots.js';
 import { isMuted, playClick, toggleMute } from './audio.js';
 
@@ -31,6 +31,8 @@ const world = createWorld(createEffects());
 const effects = world.effects;
 const renderer = createRenderer(canvas);
 const input = createInput(canvas, world);
+// Debug handle for headless smoke tests (does not affect play).
+window.__tumble = { world, input, effects };
 
 let screen = 'title';
 let screenBeforeHelp = 'title';
@@ -62,7 +64,7 @@ function showToast(text, seconds = 2.5) {
 }
 
 function loadChallenge(index, silent) {
-  challengeIndex = ((index % 4) + 4) % 4;
+  challengeIndex = ((index % CHALLENGES.length) + CHALLENGES.length) % CHALLENGES.length;
   world.clearAll();
   const challenge = makeChallenge(challengeIndex);
   challenge.setup(world);

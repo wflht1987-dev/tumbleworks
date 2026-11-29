@@ -24,7 +24,7 @@ const ROT_STEP = Math.PI / 12;
 export function createInput(canvas, world) {
   const mouse = { x: FIELD_W / 2, y: 320, down: false };
   let selectedPart = 'crate';
-  let selectedTool = null; // null = placing parts; 'drag' | 'erase'
+  let selectedTool = null; // null = placing parts; 'drag' | 'erase' | 'rope'
   let ghostAngle = 0;
   let snapOn = true;
   let actions = 0;
@@ -32,6 +32,8 @@ export function createInput(canvas, world) {
   let lastSpawnAt = 0;
   let lastSpawnX = 0;
   let lastSpawnY = 0;
+  // Rope tool: the first anchor while the player aims the second one.
+  let ropeStart = null;
 
   function toField(e) {
     const rect = canvas.getBoundingClientRect();
@@ -58,6 +60,30 @@ export function createInput(canvas, world) {
   function bodyAt(x, y) {
     const found = Query.point(world.bodies(), { x, y });
     return found.length ? found[found.length - 1] : null;
+  }
+
+  /** A rope anchor: a body (with the click as a local point) or a fixed point. */
+  function pickAnchor(x, y) {
+    const b = bodyAt(x, y);
+    if (b && !b.isSensor && b.label !== 'ground' && b.label !== 'wall') {
+      const dx = x - b.position.x;
+      const dy = y - b.position.y;
+      const cos = Math.cos(-b.angle);
+      const sin = Math.sin(-b.angle);
+      return { body: b, local: { x: dx * cos - dy * sin, y: dx * sin + dy * cos } };
+    }
+    return { point: { x, y } };
+  }
+
+  /** World position of a rope anchor, for the preview line. */
+  function anchorWorld(anchor) {
+    if (anchor.body) {
+      return {
+        x: anchor.body.position.x + anchor.local.x * Math.cos(anchor.body.angle) - anchor.local.y * Math.sin(anchor.body.angle),
+        y: anchor.body.position.y + anchor.local.x * Math.sin(anchor.body.angle) + anchor.local.y * Math.cos(anchor.body.angle),
+      };
+    }
+    return anchor.point;
   }
 
   function placeAt(x, y) {
@@ -99,6 +125,11 @@ export function createInput(canvas, world) {
 
   function onMouseDown(e) {
     unlockAudio();
+    // Right-click cancels a half-tied rope.
+    if (e.button === 2) {
+      ropeStart = null;
+      return;
+    }
     const p = toField(e);
     mouse.x = p.x;
     mouse.y = p.y;
@@ -108,9 +139,11 @@ export function createInput(canvas, world) {
       if (hit.type === 'part') {
         selectedPart = hit.id;
         selectedTool = null;
+        ropeStart = null;
       } else if (hit.type === 'tool') {
         selectedTool = hit.id;
         selectedPart = null;
+        ropeStart = null;
       } else if (hit.type === 'action') {
         actions |= hit.action;
       }
@@ -124,6 +157,19 @@ export function createInput(canvas, world) {
     if (selectedTool === 'drag') {
       const b = bodyAt(p.x, p.y);
       if (b && !b.isStatic && !b.isSensor) startGrab(b, p.x, p.y);
+      return;
+    }
+    if (selectedTool === 'rope') {
+      if (!ghostValid()) return;
+      const anchor = pickAnchor(p.x, p.y);
+      if (!ropeStart) {
+        ropeStart = anchor;
+        playPop();
+      } else {
+        world.addRope(ropeStart, anchor);
+        ropeStart = null;
+        playPop();
+      }
       return;
     }
     if (selectedPart) placeAt(p.x, p.y);
@@ -166,20 +212,28 @@ export function createInput(canvas, world) {
       actions |= ACTION_CHALLENGE;
       return;
     }
-    const partIndex = ['1', '2', '3', '4', '5', '6', '7'].indexOf(e.key);
+    const partIndex = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].indexOf(e.key);
     if (partIndex >= 0 && PARTS[partIndex]) {
       selectedPart = PARTS[partIndex].id;
       selectedTool = null;
+      ropeStart = null;
       return;
     }
     switch (e.key.toLowerCase()) {
       case 'q':
         selectedTool = 'drag';
         selectedPart = null;
+        ropeStart = null;
         break;
       case 'e':
         selectedTool = 'erase';
         selectedPart = null;
+        ropeStart = null;
+        break;
+      case 'w':
+        selectedTool = 'rope';
+        selectedPart = null;
+        ropeStart = null;
         break;
       case ' ':
       case 'p':
@@ -187,6 +241,11 @@ export function createInput(canvas, world) {
         actions |= ACTION_PAUSE;
         break;
       case 'escape':
+        // First Escape cancels a half-tied rope; the next one pauses.
+        if (ropeStart) {
+          ropeStart = null;
+          return;
+        }
         actions |= ACTION_PAUSE;
         break;
       case 'g':
@@ -254,15 +313,23 @@ export function createInput(canvas, world) {
     get grabBody() {
       return grab ? grab.body : null;
     },
+    get ropeStart() {
+      return ropeStart;
+    },
+    ropeStartWorld() {
+      return ropeStart ? anchorWorld(ropeStart) : null;
+    },
     ghostPos,
     ghostValid,
     selectPart(id) {
       selectedPart = id;
       selectedTool = null;
+      ropeStart = null;
     },
     selectTool(id) {
       selectedTool = id;
       selectedPart = null;
+      ropeStart = null;
     },
   };
 }

@@ -31,6 +31,14 @@ export const COLORS = {
   accent: '#ffb347',
   accentHot: '#ff7a59',
   goalGold: '#ffd34d',
+  pinSteel: '#9aa7b8',
+  pinGold: '#ffd34d',
+  fanTeal: '#2e8f86',
+  fanDark: '#1d5f59',
+  fanBlade: '#d8f3ef',
+  ropeTan: '#c9a86a',
+  ropeDark: '#8a6a3f',
+  star: '#f5efe2',
 };
 
 /**
@@ -46,6 +54,8 @@ export const PARTS = [
   { id: 'glass', label: 'Glass', key: '5', kind: 'box', size: [72, 72], material: 'glass', hint: 'Light, slides easy' },
   { id: 'spring', label: 'Spring', key: '6', kind: 'pad', size: [76, 24], material: 'spring', hint: 'Launches what lands on it' },
   { id: 'bomb', label: 'Bomb', key: '7', kind: 'circle', size: [22], material: 'bomb', hint: 'Boom after a short fuse' },
+  { id: 'pin', label: 'Pin', key: '8', kind: 'pin', size: [10], material: 'steel', hint: 'Fixed anchor — tie ropes to it' },
+  { id: 'fan', label: 'Fan', key: '9', kind: 'fan', size: [56, 56], material: 'fan', hint: 'Blows wind — rotate with R / F' },
 ];
 
 /** Physics + look per material. */
@@ -56,10 +66,13 @@ export const MATERIALS = {
   glass: { density: 0.0006, friction: 0.05, frictionStatic: 0.1, restitution: 0.2, fill: '#a8d8e8', dark: '#6fa8bc', light: '#e2f4fa' },
   spring: { density: 0.001, friction: 0.4, frictionStatic: 0.6, restitution: 1.45, fill: '#f2c14e', dark: '#b8860b', light: '#ffe08a' },
   bomb: { density: 0.0015, friction: 0.4, frictionStatic: 0.5, restitution: 0.15, fill: '#2b2b33', dark: '#17171c', light: '#55555f' },
+  steel: { density: 0.004, friction: 0.3, frictionStatic: 0.5, restitution: 0.2, fill: '#9aa7b8', dark: '#5d6675', light: '#c3ccd9' },
+  fan: { density: 0.001, friction: 0.4, frictionStatic: 0.6, restitution: 0.2, fill: '#2e8f86', dark: '#1d5f59', light: '#7fd1c6' },
 };
 
 /** Tools on the toolbar besides the parts. */
 export const TOOLS = [
-  { id: 'drag', label: 'Drag', key: 'q', hint: 'Grab and throw bodies' },
-  { id: 'erase', label: 'Erase', key: 'e', hint: 'Click a body to remove it' },
+  { id: 'drag', label: 'Drag', key: 'Q', hint: 'Grab and throw bodies' },
+  { id: 'erase', label: 'Erase', key: 'E', hint: 'Click a body to remove it' },
+  { id: 'rope', label: 'Rope', key: 'W', hint: 'Click two points to tie a rope' },
 ];

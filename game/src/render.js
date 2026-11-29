@@ -1,7 +1,7 @@
 // Renderer: paints the whole game on one canvas — dusk sky, hills, ground,
 // textured materials, toolbar, HUD and overlays. All art is procedural: no
 // image files are loaded, so the game works fully offline.
-import { COLORS, FIELD_W, FIELD_H, GROUND_Y, HUD_H, MATERIALS, PARTS, TOOLBAR_Y, TOOLBAR_H } from './config.js';
+import { COLORS, FIELD_W, FIELD_H, GROUND_Y, HUD_H, MATERIALS, PARTS, TOOLS, TOOLBAR_Y, TOOLBAR_H } from './config.js';
 import { ACTION_CHALLENGE, ACTION_HELP, ACTION_PAUSE } from './input.js';
 import { createRandom } from './random.js';
 
@@ -13,18 +13,19 @@ export function layoutToolbar() {
   let x = 12;
   const y = TOOLBAR_Y + 10;
   for (const part of PARTS) {
-    buttons.push({ type: 'part', id: part.id, label: part.label, key: part.key, x, y, w: 92, h: 64 });
-    x += 100;
+    buttons.push({ type: 'part', id: part.id, label: part.label, key: part.key, x, y, w: 72, h: 64 });
+    x += 78;
   }
-  for (const tool of [{ id: 'drag', label: 'Drag', key: 'Q' }, { id: 'erase', label: 'Erase', key: 'E' }]) {
-    buttons.push({ type: 'tool', id: tool.id, label: tool.label, key: tool.key, x, y, w: 76, h: 64 });
-    x += 84;
+  for (const tool of TOOLS) {
+    const w = tool.id === 'rope' ? 76 : 64;
+    buttons.push({ type: 'tool', id: tool.id, label: tool.label, key: tool.key, x, y, w, h: 64 });
+    x += w + 6;
   }
-  buttons.push({ type: 'action', id: 'pause', label: 'Pause', key: 'Space', action: ACTION_PAUSE, x, y, w: 76, h: 64 });
-  x += 84;
-  buttons.push({ type: 'action', id: 'challenge', label: 'Challenge', key: 'Tab', action: ACTION_CHALLENGE, x, y, w: 96, h: 64 });
-  x += 104;
-  buttons.push({ type: 'action', id: 'help', label: 'Help', key: 'H', action: ACTION_HELP, x, y, w: 64, h: 64 });
+  buttons.push({ type: 'action', id: 'pause', label: 'Pause', key: 'Space', action: ACTION_PAUSE, x, y, w: 64, h: 64 });
+  x += 70;
+  buttons.push({ type: 'action', id: 'challenge', label: 'Challenge', key: 'Tab', action: ACTION_CHALLENGE, x, y, w: 88, h: 64 });
+  x += 94;
+  buttons.push({ type: 'action', id: 'help', label: 'Help', key: 'H', action: ACTION_HELP, x, y, w: 56, h: 64 });
   return buttons;
 }
 
@@ -57,6 +58,15 @@ export function createRenderer(canvas) {
   for (let i = 0; i < 90; i += 1) {
     speckles.push({ x: rng.range(0, FIELD_W), y: rng.range(GROUND_Y + 18, FIELD_H), r: rng.range(1, 3) });
   }
+  // Stars in the upper sky, and grass tufts along the ground's top edge.
+  const stars = [];
+  for (let i = 0; i < 80; i += 1) {
+    stars.push({ x: rng.range(0, FIELD_W), y: rng.range(52, 330), r: rng.range(0.6, 1.8), a: rng.range(0.3, 0.9), phase: rng.range(0, Math.PI * 2) });
+  }
+  const tufts = [];
+  for (let i = 0; i < 46; i += 1) {
+    tufts.push({ x: rng.range(6, FIELD_W - 6), h: rng.range(5, 10), lean: rng.range(-2, 2) });
+  }
 
   function drawBackground(time) {
     const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
@@ -66,6 +76,13 @@ export function createRenderer(canvas) {
     sky.addColorStop(1, COLORS.horizon);
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, FIELD_W, GROUND_Y);
+    // Stars, twinkling gently.
+    for (const s of stars) {
+      ctx.fillStyle = `rgba(245, 239, 226, ${s.a * (0.7 + 0.3 * Math.sin(time * 1.6 + s.phase))})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
     // Low sun with a soft glow.
     const glow = ctx.createRadialGradient(1050, 190, 10, 1050, 190, 150);
     glow.addColorStop(0, 'rgba(255, 217, 138, 0.85)');
@@ -118,6 +135,19 @@ export function createRenderer(canvas) {
     ctx.lineTo(0, GROUND_Y + 12);
     ctx.closePath();
     ctx.fill();
+    // Grass tufts on the ground's top edge.
+    ctx.strokeStyle = '#5d8a3e';
+    ctx.lineWidth = 1.6;
+    for (const t of tufts) {
+      ctx.beginPath();
+      ctx.moveTo(t.x - 3, GROUND_Y + 4);
+      ctx.lineTo(t.x - 3 + t.lean, GROUND_Y + 4 - t.h);
+      ctx.moveTo(t.x, GROUND_Y + 4);
+      ctx.lineTo(t.x + t.lean * 0.4, GROUND_Y + 3 - t.h - 2);
+      ctx.moveTo(t.x + 3, GROUND_Y + 4);
+      ctx.lineTo(t.x + 3 + t.lean, GROUND_Y + 4 - t.h);
+      ctx.stroke();
+    }
   }
 
   function drawWoodBox(ctx, w, h, mat) {
@@ -275,6 +305,68 @@ export function createRenderer(canvas) {
     ctx.fill();
   }
 
+  /** A pin: a steel disc with a gold head, drawn in local coordinates. */
+  function drawPin(ctx, r) {
+    const g = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.1, 0, 0, r);
+    g.addColorStop(0, '#c3ccd9');
+    g.addColorStop(0.7, '#9aa7b8');
+    g.addColorStop(1, '#5d6675');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#3a3f4a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = COLORS.pinGold;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.beginPath();
+    ctx.arc(-r * 0.32, -r * 0.38, r * 0.18, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  /** A fan in local coordinates: it blows along +x. Blades spin with time. */
+  function drawFan(ctx, r, time) {
+    // Housing ring.
+    const g = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+    g.addColorStop(0, '#7fd1c6');
+    g.addColorStop(0.7, '#2e8f86');
+    g.addColorStop(1, '#1d5f59');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#123f3a';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    // Spinning blades.
+    ctx.fillStyle = COLORS.fanBlade;
+    for (let i = 0; i < 3; i += 1) {
+      const a = time * 7 + (i / 3) * Math.PI * 2;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.ellipse(r * 0.42, 0, r * 0.34, r * 0.2, 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    // Hub and a direction arrow on the rim, pointing along +x.
+    ctx.fillStyle = '#123f3a';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#d8f3ef';
+    ctx.beginPath();
+    ctx.moveTo(r * 0.98, 0);
+    ctx.lineTo(r * 0.72, -r * 0.22);
+    ctx.lineTo(r * 0.72, r * 0.22);
+    ctx.closePath();
+    ctx.fill();
+  }
+
   function drawBody(body, time) {
     const p = body.plugin || {};
     const mat = MATERIALS[p.material] || MATERIALS.wood;
@@ -285,6 +377,8 @@ export function createRenderer(canvas) {
     else if (p.part === 'wheel') drawWheel(ctx, p.r, mat);
     else if (p.part === 'bomb') drawBomb(ctx, p.r, time);
     else if (p.part === 'spring') drawSpringPad(ctx, p.w, p.h, mat);
+    else if (p.part === 'pin') drawPin(ctx, p.r);
+    else if (p.part === 'fan') drawFan(ctx, Math.min(p.w, p.h) / 2, time);
     else if (p.material === 'glass') drawGlassBox(ctx, p.w, p.h, mat);
     else drawWoodBox(ctx, p.w || 58, p.h || 58, mat);
     ctx.restore();
@@ -323,6 +417,8 @@ export function createRenderer(canvas) {
     ctx.strokeStyle = 'rgba(30, 30, 38, 0.7)';
     ctx.lineWidth = 3;
     for (const c of list) {
+      // Ropes get their own painter below (a sagging line, not a stiff rod).
+      if (c.plugin && c.plugin.rope) continue;
       if (!c.bodyA || !c.bodyB) continue;
       const a = {
         x: c.bodyA.position.x + (c.pointA.x * Math.cos(c.bodyA.angle) - c.pointA.y * Math.sin(c.bodyA.angle)),
@@ -336,6 +432,31 @@ export function createRenderer(canvas) {
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(b.x, b.y);
       ctx.stroke();
+    }
+  }
+
+  /** Ropes as braided lines through their segment centres. */
+  function drawRopes(world) {
+    for (const rope of world.ropes()) {
+      const pts = rope.segments.map((s) => s.position);
+      if (pts.length < 2) continue;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const [color, width] of [[COLORS.ropeDark, 5], [COLORS.ropeTan, 2.5]]) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.stroke();
+      }
+      // Knots where the rope ties on.
+      ctx.fillStyle = COLORS.ropeDark;
+      for (const p of [pts[0], pts[pts.length - 1]]) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -368,10 +489,12 @@ export function createRenderer(canvas) {
           if (part.id === 'bomb') drawBomb(ctx, 13, view.time);
           else if (part.id === 'wheel') drawWheel(ctx, 14, mat);
           else drawRubberBall(ctx, 13, mat);
-        } else if (part.id === 'spring') drawSpringPad(ctx, 40, 13, mat);
-        else if (part.material === 'glass') drawGlassBox(ctx, 30, 30, mat);
-        else if (part.id === 'plank') drawWoodBox(ctx, 46, 10, mat);
-        else drawWoodBox(ctx, 28, 28, mat);
+        } else if (part.id === 'spring') drawSpringPad(ctx, 36, 12, mat);
+        else if (part.id === 'pin') drawPin(ctx, 10);
+        else if (part.id === 'fan') drawFan(ctx, 13, view.time);
+        else if (part.material === 'glass') drawGlassBox(ctx, 26, 26, mat);
+        else if (part.id === 'plank') drawWoodBox(ctx, 42, 9, mat);
+        else drawWoodBox(ctx, 25, 25, mat);
       } else if (b.id === 'drag') {
         ctx.strokeStyle = COLORS.ink;
         ctx.lineWidth = 2;
@@ -391,6 +514,20 @@ export function createRenderer(canvas) {
         ctx.lineTo(9, 9);
         ctx.moveTo(9, -9);
         ctx.lineTo(-9, 9);
+        ctx.stroke();
+      } else if (b.id === 'rope') {
+        // A little rope coil: two loops and a loose end.
+        ctx.strokeStyle = COLORS.ropeTan;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(-4, -2, 7, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(4, 2, 7, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(10, 8);
+        ctx.quadraticCurveTo(14, 12, 10, 15);
         ctx.stroke();
       } else {
         ctx.fillStyle = COLORS.ink;
@@ -460,6 +597,34 @@ export function createRenderer(canvas) {
 
   function drawGhost(view) {
     const { input } = view;
+    // Rope tool: a dashed preview from the first anchor to the cursor.
+    if (input.selectedTool === 'rope') {
+      const start = input.ropeStartWorld ? input.ropeStartWorld() : null;
+      if (start) {
+        ctx.strokeStyle = 'rgba(201, 168, 106, 0.9)';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(start.x, start.y);
+        ctx.lineTo(input.mouse.x, input.mouse.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = COLORS.ropeTan;
+        ctx.beginPath();
+        ctx.arc(start.x, start.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = COLORS.ink;
+        ctx.font = 'bold 13px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('Click the second anchor', start.x + 12, start.y - 10);
+      } else {
+        ctx.fillStyle = COLORS.inkDim;
+        ctx.font = 'bold 13px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('Click the first anchor — a body, a pin, or empty space', input.mouse.x + 14, input.mouse.y - 12);
+      }
+      return;
+    }
     if (!input.selectedPart || !input.ghostValid()) return;
     const part = PARTS.find((p) => p.id === input.selectedPart);
     if (!part) return;
@@ -483,6 +648,8 @@ export function createRenderer(canvas) {
       else if (part.id === 'wheel') drawWheel(ctx, part.size[0], mat);
       else drawRubberBall(ctx, part.size[0], mat);
     } else if (part.id === 'spring') drawSpringPad(ctx, part.size[0], part.size[1], mat);
+    else if (part.id === 'pin') drawPin(ctx, part.size[0]);
+    else if (part.id === 'fan') drawFan(ctx, Math.min(part.size[0], part.size[1]) / 2, view.time);
     else if (part.material === 'glass') drawGlassBox(ctx, part.size[0], part.size[1], mat);
     else drawWoodBox(ctx, part.size[0], part.size[1], mat);
     ctx.restore();
@@ -509,12 +676,13 @@ export function createRenderer(canvas) {
       ctx.fillStyle = COLORS.inkDim;
       ctx.font = '15px system-ui, sans-serif';
       ctx.fillText('A physics sandbox: stack crates, roll wheels, launch balls,', FIELD_W / 2, 300);
-      ctx.fillText('set off bombs — then topple the tower, sink the goal, bridge the gap.', FIELD_W / 2, 324);
+      ctx.fillText('tie ropes to pins, blow things with fans, set off bombs —', FIELD_W / 2, 324);
+      ctx.fillText('then topple the tower, sink the goal, bridge the gap, swing the ball.', FIELD_W / 2, 348);
       const rows = [
-        ['1–7  pick a part', 'Q  drag bodies', 'E  erase'],
-        ['R / F  rotate', 'G  gravity', 'S  slow motion'],
-        ['T  grid snap', 'Z  undo', 'C  clear'],
-        ['Tab  next challenge', 'H  help', 'M  mute'],
+        ['1–9  pick a part', 'Q  drag bodies', 'E  erase'],
+        ['W  tie a rope', 'R / F  rotate', 'G  gravity'],
+        ['S  slow motion', 'T  grid snap', 'Z  undo'],
+        ['C  clear', 'Tab  next challenge', 'H  help'],
       ];
       ctx.font = '14px system-ui, sans-serif';
       rows.forEach((row, i) => {
@@ -543,9 +711,13 @@ export function createRenderer(canvas) {
       ctx.font = 'bold 30px system-ui, sans-serif';
       ctx.fillText('How to play', px, 170);
       const lines = [
-        ['Pick a part (1–7) and click the field to place it.', ''],
+        ['Pick a part (1–9) and click the field to place it.', ''],
         ['Drag tool (Q): grab a body and fling it.', ''],
         ['Erase (E): click a body to remove it.', ''],
+        ['Rope (W): click two points to tie a rope — a body, a pin,', ''],
+        ['or empty space. Right-click or Esc cancels the first point.', ''],
+        ['Pin (8): a fixed anchor for ropes. Fan (9): blows wind;', ''],
+        ['rotate it with R / F or the mouse wheel before placing.', ''],
         ['R / F or mouse wheel: rotate the part you are placing.', ''],
         ['G: gravity Normal → Low → Zero.  S: slow motion.', ''],
         ['T: grid snap.  Z: undo.  C: clear the field.', ''],
@@ -555,6 +727,8 @@ export function createRenderer(canvas) {
         ['Topple the Tower — knock 80% of the tower down.', ''],
         ['Ring the Goal — land a ball or wheel in the golden ring.', ''],
         ['Bridge the Gap — roll a wheel across to the far flag.', ''],
+        ['Swing the Ball — drag the hanging ball and let it swing', ''],
+        ['into the ring, or blow it in with a fan.', ''],
         ['Free Play — no goal, just build and break things.', ''],
       ];
       ctx.font = '15px system-ui, sans-serif';
@@ -621,8 +795,10 @@ export function createRenderer(canvas) {
       ctx.restore();
     }
     drawConstraints(world.engine.world);
+    drawRopes(world);
     for (const b of world.bodies()) {
-      if (b.isSensor || !b.plugin || !b.plugin.part) continue;
+      // Rope segments are painted by drawRopes, not as bodies.
+      if (b.isSensor || !b.plugin || !b.plugin.part || b.plugin.part === 'rope') continue;
       drawBody(b, view.time);
     }
     effects.draw(ctx);

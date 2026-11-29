@@ -2,7 +2,7 @@
 // collisions (sound, dust, score), bomb fuses, explosions, gravity modes,
 // undo, and the hooks the challenge scenes use to score.
 import { FIELD_W, FIELD_H, GROUND_Y, HUD_H } from './config.js';
-import { makePartBody } from './parts.js';
+import { makePartBody, makeRope } from './parts.js';
 import { playBoom, playChime, playSpring, playThud } from './audio.js';
 
 const { Engine, Bodies, Body, Composite, Events, Sleeping } = window.Matter;
@@ -14,7 +14,9 @@ const GRAVITIES = [
 ];
 
 export function createWorld(effects) {
-  const engine = Engine.create({ enableSleeping: true });
+  // Stiff constraint solving: ropes are long constraint chains, and the
+  // default 2 iterations let them stretch ~50% under a ball's weight.
+  const engine = Engine.create({ enableSleeping: true, constraintIterations: 6, positionIterations: 8 });
   engine.gravity.y = 1;
   const world = engine.world;
 
@@ -35,7 +37,10 @@ export function createWorld(effects) {
   };
   const undoStack = [];
   const events = [];
+  const ropes = new Map();
+  let ropeSeq = 0;
   let lastImpactScoreAt = 0;
+  let windTick = 0;
 
   function bodies() {
     return Composite.allBodies(world);
@@ -45,33 +50,92 @@ export function createWorld(effects) {
     return bodies().filter((b) => !b.isStatic && !b.isSensor);
   }
 
+  // Undo entries are groups: { kind: 'add' | 'remove', bodies, constraints,
+  // rope? }. Single bodies are one-element groups, so ropes (many bodies and
+  // constraints) undo in one step.
+  function pushUndo(entry) {
+    undoStack.push(entry);
+    if (undoStack.length > 50) undoStack.shift();
+  }
+
   function spawnPart(partId, x, y, angle) {
     const body = makePartBody(partId, x, y, angle);
     if (!body) return null;
+    // Everything the player drops is theirs: static pins and fans can be
+    // erased again, unlike the scene fixtures the challenges bolt down.
+    body.plugin.playerPlaced = true;
     Composite.add(world, body);
-    undoStack.push({ kind: 'add', body });
-    if (undoStack.length > 50) undoStack.shift();
+    pushUndo({ kind: 'add', bodies: [body], constraints: [] });
     return body;
   }
 
+  /** Tie a rope between two anchors (see parts.makeRope for the shape). */
+  function addRope(start, end) {
+    const ropeId = `rope${ropeSeq += 1}`;
+    const { bodies, constraints } = makeRope(start, end, ropeId);
+    Composite.add(world, [...bodies, ...constraints]);
+    const rope = { id: ropeId, segments: bodies, constraints, bodyA: start.body || null, bodyB: end.body || null };
+    ropes.set(ropeId, rope);
+    pushUndo({ kind: 'add', bodies, constraints, rope });
+    return rope;
+  }
+
+  function removeRopeInternal(rope) {
+    Composite.remove(world, [...rope.segments, ...rope.constraints]);
+    ropes.delete(rope.id);
+  }
+
+  function removeRope(rope) {
+    removeRopeInternal(rope);
+    pushUndo({ kind: 'remove', bodies: rope.segments, constraints: rope.constraints, rope });
+    return true;
+  }
+
+  function ropesForBody(body) {
+    return [...ropes.values()].filter((r) => r.bodyA === body || r.bodyB === body);
+  }
+
   function removeBody(body) {
-    if (!body || body.isStatic) return false;
+    if (!body) return false;
+    // A rope segment stands for the whole rope.
+    if (body.plugin && body.plugin.part === 'rope') {
+      const rope = ropes.get(body.plugin.ropeId);
+      if (rope) return removeRope(rope);
+      Composite.remove(world, body);
+      return true;
+    }
+    // Scene fixtures stay bolted down; the player's own statics can go.
+    if (body.isStatic && !(body.plugin && body.plugin.playerPlaced)) return false;
+    // Pulling a pin cuts every rope tied to it.
+    if (body.plugin && body.plugin.part === 'pin') {
+      for (const rope of ropesForBody(body)) removeRope(rope);
+    }
     Composite.remove(world, body);
-    undoStack.push({ kind: 'remove', body });
-    if (undoStack.length > 50) undoStack.shift();
+    pushUndo({ kind: 'remove', bodies: [body], constraints: [] });
     return true;
   }
 
   function undo() {
     const action = undoStack.pop();
     if (!action) return false;
-    if (action.kind === 'add') Composite.remove(world, action.body);
-    else Composite.add(world, action.body);
+    if (action.kind === 'add') {
+      if (action.rope) removeRopeInternal(action.rope);
+      else Composite.remove(world, [...action.bodies, ...action.constraints]);
+    } else {
+      Composite.add(world, [...action.bodies, ...action.constraints]);
+      if (action.rope) ropes.set(action.rope.id, action.rope);
+    }
     return true;
+  }
+
+  function clearConstraints() {
+    Composite.remove(world, Composite.allConstraints(world));
+    ropes.clear();
   }
 
   function clearDynamic() {
     for (const b of dynamicBodies()) Composite.remove(world, b);
+    clearConstraints();
     undoStack.length = 0;
   }
 
@@ -80,6 +144,7 @@ export function createWorld(effects) {
     for (const b of bodies()) {
       if (b.label !== 'ground' && b.label !== 'wall') Composite.remove(world, b);
     }
+    clearConstraints();
     undoStack.length = 0;
     state.challenge = null;
     state.challengeDone = false;
@@ -143,12 +208,12 @@ export function createWorld(effects) {
       const goalBody = bodyA.label === 'goal' ? bodyA : bodyB.label === 'goal' ? bodyB : null;
       const other = goalBody === bodyA ? bodyB : bodyA;
       if (goalBody && other.plugin && (other.plugin.part === 'ball' || other.plugin.part === 'wheel')) {
-        if (state.challenge && state.challenge.id === 'goal' && !state.challengeDone) {
+        if (state.challenge && (state.challenge.id === 'goal' || state.challenge.id === 'swing') && !state.challengeDone) {
           state.challengeDone = true;
           addScore(100, goalBody.position.x, goalBody.position.y - 60, '+100 GOAL!');
           effects.spawnConfetti(goalBody.position.x, goalBody.position.y);
           playChime();
-          events.push({ type: 'challengeDone', id: 'goal', title: 'Goal! +100' });
+          events.push({ type: 'challengeDone', id: state.challenge.id, title: state.challenge.id === 'swing' ? 'Swung In! +100' : 'Goal! +100' });
         }
         continue;
       }
@@ -177,9 +242,48 @@ export function createWorld(effects) {
     }
   });
 
+  /** Fans blow: each fan pushes the bodies in a cone ahead of it. */
+  function applyWind() {
+    windTick += 1;
+    const fans = bodies().filter((b) => b.plugin && b.plugin.part === 'fan');
+    if (!fans.length) return;
+    for (const fan of fans) {
+      const dir = { x: Math.cos(fan.angle), y: Math.sin(fan.angle) };
+      const fx = fan.position.x;
+      const fy = fan.position.y;
+      // A visible breeze, a few streaks per fan.
+      if (windTick % 3 === 0) {
+        for (let i = 0; i < 2; i += 1) {
+          const along = 30 + Math.random() * 260;
+          const perp = (Math.random() - 0.5) * 130;
+          effects.spawnWind(
+            fx + dir.x * along - dir.y * perp,
+            fy + dir.y * along + dir.x * perp,
+            fan.angle,
+          );
+        }
+      }
+      for (const b of dynamicBodies()) {
+        const dx = b.position.x - fx;
+        const dy = b.position.y - fy;
+        const along = dx * dir.x + dy * dir.y;
+        if (along < 10 || along > 340) continue;
+        const perp = -dx * dir.y + dy * dir.x;
+        if (Math.abs(perp) > 80) continue;
+        const falloff = 1 - (along / 340) * 0.8;
+        Sleeping.set(b, false);
+        Body.applyForce(b, b.position, {
+          x: dir.x * 0.00045 * b.mass * falloff,
+          y: dir.y * 0.00045 * b.mass * falloff,
+        });
+      }
+    }
+  }
+
   /** One fixed 1/60 s step. Returns the events queued during it. */
   function step() {
     Engine.update(engine, 1000 / 60);
+    applyWind();
     const dt = 1 / 60;
     for (const b of dynamicBodies()) {
       if (b.plugin && b.plugin.part === 'bomb') {
@@ -211,6 +315,8 @@ export function createWorld(effects) {
     engine, state, effects,
     bodies, dynamicBodies,
     spawnPart, removeBody, undo, clearDynamic, clearAll,
+    addRope, removeRope,
+    ropes: () => [...ropes.values()],
     explode, cycleGravity, toggleSlowMo, setChallenge,
     gravityName: () => GRAVITIES[state.gravityMode].name,
     step,

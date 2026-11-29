@@ -107,6 +107,45 @@ function bridgeChallenge() {
   };
 }
 
+function swingChallenge() {
+  let ball = null;
+  let ring = null;
+  // The ball hangs from a pin on a rope, 260 px long. The ring sits on the
+  // ball's swing arc, so a good shove (drag and release) carries it in — or
+  // the player can place a fan and blow it in instead.
+  const PIN = { x: 480, y: 140 };
+  const RING = { x: 690, y: 330 };
+  return {
+    id: 'swing',
+    name: 'Swing the Ball',
+    goal: 'Swing the ball into the ring',
+    setup(world) {
+      const pin = Bodies.circle(PIN.x, PIN.y, 10, {
+        isStatic: true, label: 'part:pin', friction: 0.3,
+      });
+      pin.plugin = { part: 'pin', material: 'steel', r: 10 };
+      Composite.add(world.engine.world, pin);
+      ball = world.spawnPart('ball', PIN.x, PIN.y + 260, 0);
+      world.addRope(
+        { body: pin, local: { x: 0, y: 0 } },
+        { body: ball, local: { x: 0, y: 0 } },
+      );
+      ring = makeGoalRing(RING.x, RING.y, 46);
+      Composite.add(world.engine.world, ring);
+    },
+    check(world) {
+      // Progress: how close the ball is to the ring.
+      let best = 1;
+      if (ball) {
+        const d = Math.hypot(ball.position.x - RING.x, ball.position.y - RING.y);
+        best = Math.min(1, d / 600);
+      }
+      // The world scores the actual goal on the sensor collision.
+      return { progress: 1 - best, done: false };
+    },
+  };
+}
+
 function freePlay() {
   return {
     id: 'free',
@@ -119,7 +158,7 @@ function freePlay() {
   };
 }
 
-export const CHALLENGES = [towerChallenge, goalChallenge, bridgeChallenge, freePlay];
+export const CHALLENGES = [towerChallenge, goalChallenge, bridgeChallenge, swingChallenge, freePlay];
 
 export function makeChallenge(index) {
   return CHALLENGES[index % CHALLENGES.length]();
