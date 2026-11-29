@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/wflht1987-dev/tumbleworks/rank.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
 [![reward](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/wflht1987-dev/tumbleworks/reward.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
 
-Tumbleworks is a 2D physics sandbox game and a make.fun bounty entry: "Make the best physics sandbox game". Build with crates, planks, bouncy balls, heavy wheels, glass panes, spring pads and bombs — then break what you built. Tie ropes between bodies, pins and fixed points, anchor them with pins, and blow things around with fans. Four challenges give the sandbox goals: topple the tower, sink a ball in the golden ring, bridge the gap with a plank so a wheel can roll across to the finish zone, and swing a ball on a rope into the ring. Or pick Free Play and just make a mess.
+Tumbleworks is a 2D physics sandbox game and a make.fun bounty entry: "Make the best physics sandbox game". Build with crates, planks, bouncy balls, heavy wheels, glass panes, spring pads and bombs — then break what you built. Tie ropes between bodies, pins and fixed points, anchor them with pins, blow things around with fans, and pull metal wheels with magnets. Five challenges give the sandbox goals: topple the tower, sink a ball in the golden ring, bridge the gap with a plank so a wheel can roll across to the finish zone, swing a ball on a rope into the ring, and lift a wheel into the ring with magnets. Or pick Free Play and just make a mess.
 
 ## Run it
 
@@ -30,11 +30,12 @@ node serve.ts
 
 | Key | Action |
 | --- | ------ |
-| 1–9 | Pick a part (crate, plank, ball, wheel, glass, spring, bomb, pin, fan) |
+| 0–9 | Pick a part (magnet, crate, plank, ball, wheel, glass, spring, bomb, pin, fan) |
 | Click | Place the selected part |
 | Q | Drag tool — grab a body and fling it |
 | E | Erase — click a body to remove it |
 | W | Rope tool — click two points to tie a rope |
+| 0 | Magnet — pulls metal wheels toward it |
 | R / F or mouse wheel | Rotate the part you are placing |
 | G | Gravity: Normal → Low → Zero |
 | S | Slow motion |
@@ -50,7 +51,7 @@ node serve.ts
 - `game/src/config.js` — field size, palette, part and material tables.
 - `game/src/world.js` — the matter-js engine: collisions, bombs, scoring, undo.
 - `game/src/parts.js` — part factory, cart and tower builders, goal ring.
-- `game/src/scenes.js` — the four challenges plus free play.
+- `game/src/scenes.js` — the five challenges plus free play.
 - `game/src/input.js` — mouse, keyboard and toolbar input.
 - `game/src/render.js` — all drawing: sky, textured materials, toolbar, HUD.
 - `game/src/effects.js` — particles, floating score text, screen shake.

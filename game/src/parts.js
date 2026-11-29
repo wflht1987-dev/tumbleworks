@@ -40,6 +40,11 @@ export function makePartBody(partId, x, y, angle) {
   } else if (part.kind === 'fan') {
     // A fan is fixed in place; its angle is its blow direction.
     body = Bodies.rectangle(x, y, part.size[0], part.size[1], { ...opts, isStatic: true });
+  } else if (part.kind === 'magnet') {
+    // A magnet is a fixed anchor: it never moves, it pulls metal wheels.
+    body = Bodies.circle(x, y, part.size[0], { ...opts, isStatic: true });
+    body.plugin = body.plugin || {};
+    body.plugin.range = 300;
   } else {
     body = Bodies.rectangle(x, y, part.size[0], part.size[1], opts);
   }
@@ -47,7 +52,7 @@ export function makePartBody(partId, x, y, angle) {
   body.plugin = body.plugin || {};
   body.plugin.part = partId;
   body.plugin.material = part.material;
-  if (part.kind === 'circle' || part.kind === 'pin') {
+  if (part.kind === 'circle' || part.kind === 'pin' || part.kind === 'magnet') {
     body.plugin.r = part.size[0];
   } else {
     body.plugin.w = part.size[0];

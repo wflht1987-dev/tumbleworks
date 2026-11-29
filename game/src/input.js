@@ -1,7 +1,7 @@
 // Input: mouse + keyboard. The toolbar lives on the canvas, so clicks there
 // select parts/tools or fire actions; clicks in the field place the selected
 // part, grab a body (drag tool), or erase one. Dragging uses a real constraint
-// so a flung body keeps its momentum. Keys: 1-7 parts, Q drag, E erase,
+// so a flung body keeps its momentum. Keys: 0-9 parts, Q drag, E erase,
 // R/F rotate, Space/P pause, G gravity, S slow-mo, T snap, Z undo, C clear,
 // Tab next challenge, H help, M mute, wheel rotates the ghost.
 import { FIELD_W, FIELD_H, GRID, PARTS } from './config.js';
@@ -212,9 +212,9 @@ export function createInput(canvas, world) {
       actions |= ACTION_CHALLENGE;
       return;
     }
-    const partIndex = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].indexOf(e.key);
-    if (partIndex >= 0 && PARTS[partIndex]) {
-      selectedPart = PARTS[partIndex].id;
+    const part = PARTS.find((p) => p.key === e.key);
+    if (part) {
+      selectedPart = part.id;
       selectedTool = null;
       ropeStart = null;
       return;

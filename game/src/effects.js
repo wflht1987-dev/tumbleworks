@@ -29,7 +29,7 @@ export function createEffects() {
     }
   }
 
-  function spawnWind(x, y, angle) {
+  function spawnWind(x, y, angle, color) {
     const speed = 320 + Math.random() * 160;
     particles.push({
       x, y,
@@ -38,7 +38,7 @@ export function createEffects() {
       life: 0.35 + Math.random() * 0.2,
       maxLife: 0.55,
       size: 2 + Math.random() * 2,
-      color: 'rgba(216, 243, 239, 0.8)',
+      color: color || 'rgba(216, 243, 239, 0.8)',
       gravity: 0,
       drag: 1,
       streak: true,

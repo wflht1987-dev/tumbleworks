@@ -208,12 +208,12 @@ export function createWorld(effects) {
       const goalBody = bodyA.label === 'goal' ? bodyA : bodyB.label === 'goal' ? bodyB : null;
       const other = goalBody === bodyA ? bodyB : bodyA;
       if (goalBody && other.plugin && (other.plugin.part === 'ball' || other.plugin.part === 'wheel')) {
-        if (state.challenge && (state.challenge.id === 'goal' || state.challenge.id === 'swing') && !state.challengeDone) {
+        if (state.challenge && (state.challenge.id === 'goal' || state.challenge.id === 'swing' || state.challenge.id === 'magnet') && !state.challengeDone) {
           state.challengeDone = true;
           addScore(100, goalBody.position.x, goalBody.position.y - 60, '+100 GOAL!');
           effects.spawnConfetti(goalBody.position.x, goalBody.position.y);
           playChime();
-          events.push({ type: 'challengeDone', id: state.challenge.id, title: state.challenge.id === 'swing' ? 'Swung In! +100' : 'Goal! +100' });
+          events.push({ type: 'challengeDone', id: state.challenge.id, title: state.challenge.id === 'swing' ? 'Swung In! +100' : state.challenge.id === 'magnet' ? 'Magnet Lift! +100' : 'Goal! +100' });
         }
         continue;
       }
@@ -280,10 +280,38 @@ export function createWorld(effects) {
     }
   }
 
+  /** Magnets pull: each magnet attracts metal wheels within its range. */
+  function applyMagnetism() {
+    const magnets = bodies().filter((b) => b.plugin && b.plugin.part === 'magnet');
+    if (!magnets.length) return;
+    for (const magnet of magnets) {
+      const range = magnet.plugin.range || 300;
+      const mx = magnet.position.x;
+      const my = magnet.position.y;
+      for (const b of dynamicBodies()) {
+        if (!b.plugin || b.plugin.material !== 'metal') continue;
+        const dx = mx - b.position.x;
+        const dy = my - b.position.y;
+        const d = Math.hypot(dx, dy);
+        if (d >= range || d < 1) continue;
+        // Pull must beat gravity (~0.001 * mass) to lift a wheel.
+        const strength = 0.0022 * b.mass * (1 - d / range);
+        Sleeping.set(b, false);
+        Body.applyForce(b, b.position, { x: (dx / d) * strength, y: (dy / d) * strength });
+        // A golden sparkle drifting toward the magnet, a few ticks apart.
+        if (windTick % 4 === 0) {
+          const a = Math.atan2(dy, dx);
+          effects.spawnWind(b.position.x, b.position.y, a, '#ffd34d');
+        }
+      }
+    }
+  }
+
   /** One fixed 1/60 s step. Returns the events queued during it. */
   function step() {
     Engine.update(engine, 1000 / 60);
     applyWind();
+    applyMagnetism();
     const dt = 1 / 60;
     for (const b of dynamicBodies()) {
       if (b.plugin && b.plugin.part === 'bomb') {

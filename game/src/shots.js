@@ -50,7 +50,7 @@ export function stageShot(name, world, effects, input) {
 
   if (name === 'vehicle') {
     world.clearAll();
-    const challenge = makeChallenge(4);
+    const challenge = makeChallenge(5);
     world.setChallenge(challenge);
     // A ramp sloping down to the right, a cart on top of it, crates to crash into.
     const ramp = Bodies.rectangle(450, 610, 460, 20, {
@@ -121,6 +121,12 @@ export function stageShot(name, world, effects, input) {
   if (cb1) Body.setVelocity(cb1, { x: -4, y: 0 });
   world.spawnPart('ball', 150, GROUND_Y - 60, 0);
   world.spawnPart('wheel', 1080, GROUND_Y - 60, 0);
+  // A magnet lifting a wheel toward it: the new mechanic in frame, clear
+  // of the swing ring so it cannot score by accident. (Magnet at 300,
+  // wheel 110 px below it — inside the pull range, so the wheel is
+  // visibly mid-lift after the ticks.)
+  world.spawnPart('magnet', 880, 300, 0);
+  world.spawnPart('wheel', 880, 410, 0);
   runTicks(world, effects, 1.8);
   input.selectTool('rope');
   return { banner: null, best: Math.max(world.state.score, 0) };

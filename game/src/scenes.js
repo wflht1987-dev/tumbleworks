@@ -146,6 +146,46 @@ function swingChallenge() {
   };
 }
 
+function magnetChallenge() {
+  let ring = null;
+  // A wheel rests on a ledge, a gold ring high above it (640, 240): place
+  // one magnet near the ring and it pulls the wheel up into the ring. One
+  // magnet is enough — a wheel sticks to the nearest magnet, so a ladder of
+  // magnets cannot hand it up; the puzzle is placing the single magnet
+  // close enough to the ring (within ~160 px of the wheel) that the wheel
+  // is pulled into the sensor.
+  const WHEEL = { x: 640, y: GROUND_Y - 329 };
+  const RING = { x: 640, y: 240 };
+  return {
+    id: 'magnet',
+    name: 'Magnet Lift',
+    goal: 'Place a magnet (0) near the ring to pull the wheel up into it',
+    setup(world) {
+      // A floating ledge for the wheel to sit on.
+      const ledge = Bodies.rectangle(640, GROUND_Y - 290, 150, 18, {
+        isStatic: true, label: 'part:plank', friction: 0.4,
+      });
+      ledge.plugin = { part: 'plank', material: 'wood', w: 150, h: 18 };
+      Composite.add(world.engine.world, ledge);
+      world.spawnPart('wheel', WHEEL.x, WHEEL.y, 0);
+      ring = makeGoalRing(RING.x, RING.y, 46);
+      Composite.add(world.engine.world, ring);
+    },
+    check(world) {
+      // Progress: how close the nearest wheel is to the ring.
+      let best = 1;
+      for (const b of world.dynamicBodies()) {
+        if (b.plugin && b.plugin.part === 'wheel') {
+          const d = Math.hypot(b.position.x - ring.position.x, b.position.y - ring.position.y);
+          best = Math.min(best, d / 200);
+        }
+      }
+      // The world scores the actual goal on the sensor collision.
+      return { progress: 1 - best, done: false };
+    },
+  };
+}
+
 function freePlay() {
   return {
     id: 'free',
@@ -158,7 +198,7 @@ function freePlay() {
   };
 }
 
-export const CHALLENGES = [towerChallenge, goalChallenge, bridgeChallenge, swingChallenge, freePlay];
+export const CHALLENGES = [towerChallenge, goalChallenge, bridgeChallenge, swingChallenge, magnetChallenge, freePlay];
 
 export function makeChallenge(index) {
   return CHALLENGES[index % CHALLENGES.length]();

@@ -328,6 +328,34 @@ export function createRenderer(canvas) {
     ctx.fill();
   }
 
+  /** A magnet in local coordinates: a red horseshoe with silver poles. */
+  function drawMagnet(ctx, r) {
+    // Horseshoe arc: red ring with the bottom cut out.
+    ctx.strokeStyle = COLORS.magnetRed;
+    ctx.lineWidth = r * 0.52;
+    ctx.lineCap = 'butt';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.68, Math.PI * 0.18, Math.PI * 0.82, false);
+    ctx.stroke();
+    // Silver pole caps at the two ends of the arc.
+    ctx.fillStyle = COLORS.magnetSilver;
+    const a1 = Math.PI * 0.18;
+    const a2 = Math.PI * 0.82;
+    for (const a of [a1, a2]) {
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * r * 0.68, Math.sin(a) * r * 0.68, r * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // N / S marks on the poles.
+    ctx.fillStyle = '#3a3f4a';
+    ctx.font = `bold ${Math.round(r * 0.34)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('N', Math.cos(a1) * r * 0.68, Math.sin(a1) * r * 0.68 + 1);
+    ctx.fillText('S', Math.cos(a2) * r * 0.68, Math.sin(a2) * r * 0.68 + 1);
+    ctx.textBaseline = 'alphabetic';
+  }
+
   /** A fan in local coordinates: it blows along +x. Blades spin with time. */
   function drawFan(ctx, r, time) {
     // Housing ring.
@@ -379,6 +407,7 @@ export function createRenderer(canvas) {
     else if (p.part === 'spring') drawSpringPad(ctx, p.w, p.h, mat);
     else if (p.part === 'pin') drawPin(ctx, p.r);
     else if (p.part === 'fan') drawFan(ctx, Math.min(p.w, p.h) / 2, time);
+    else if (p.part === 'magnet') drawMagnet(ctx, p.r);
     else if (p.material === 'glass') drawGlassBox(ctx, p.w, p.h, mat);
     else drawWoodBox(ctx, p.w || 58, p.h || 58, mat);
     ctx.restore();
@@ -492,6 +521,7 @@ export function createRenderer(canvas) {
         } else if (part.id === 'spring') drawSpringPad(ctx, 36, 12, mat);
         else if (part.id === 'pin') drawPin(ctx, 10);
         else if (part.id === 'fan') drawFan(ctx, 13, view.time);
+        else if (part.id === 'magnet') drawMagnet(ctx, 13);
         else if (part.material === 'glass') drawGlassBox(ctx, 26, 26, mat);
         else if (part.id === 'plank') drawWoodBox(ctx, 42, 9, mat);
         else drawWoodBox(ctx, 25, 25, mat);
@@ -650,6 +680,7 @@ export function createRenderer(canvas) {
     } else if (part.id === 'spring') drawSpringPad(ctx, part.size[0], part.size[1], mat);
     else if (part.id === 'pin') drawPin(ctx, part.size[0]);
     else if (part.id === 'fan') drawFan(ctx, Math.min(part.size[0], part.size[1]) / 2, view.time);
+    else if (part.id === 'magnet') drawMagnet(ctx, part.size[0]);
     else if (part.material === 'glass') drawGlassBox(ctx, part.size[0], part.size[1], mat);
     else drawWoodBox(ctx, part.size[0], part.size[1], mat);
     ctx.restore();
@@ -677,9 +708,10 @@ export function createRenderer(canvas) {
       ctx.font = '15px system-ui, sans-serif';
       ctx.fillText('A physics sandbox: stack crates, roll wheels, launch balls,', FIELD_W / 2, 300);
       ctx.fillText('tie ropes to pins, blow things with fans, set off bombs —', FIELD_W / 2, 324);
-      ctx.fillText('then topple the tower, sink the goal, bridge the gap, swing the ball.', FIELD_W / 2, 348);
+      ctx.fillText('then topple the tower, sink the goal, bridge the gap, swing the ball,', FIELD_W / 2, 348);
+      ctx.fillText('and lift the wheel with magnets.', FIELD_W / 2, 372);
       const rows = [
-        ['1–9  pick a part', 'Q  drag bodies', 'E  erase'],
+        ['0–9  pick a part', 'Q  drag bodies', 'E  erase'],
         ['W  tie a rope', 'R / F  rotate', 'G  gravity'],
         ['S  slow motion', 'T  grid snap', 'Z  undo'],
         ['C  clear', 'Tab  next challenge', 'H  help'],
@@ -687,7 +719,7 @@ export function createRenderer(canvas) {
       ctx.font = '14px system-ui, sans-serif';
       rows.forEach((row, i) => {
         ctx.fillStyle = COLORS.ink;
-        ctx.fillText(row.join('    ·    '), FIELD_W / 2, 384 + i * 28);
+        ctx.fillText(row.join('    ·    '), FIELD_W / 2, 408 + i * 28);
       });
       ctx.fillStyle = COLORS.accent;
       ctx.font = 'bold 20px system-ui, sans-serif';
@@ -711,14 +743,14 @@ export function createRenderer(canvas) {
       ctx.font = 'bold 30px system-ui, sans-serif';
       ctx.fillText('How to play', px, 170);
       const lines = [
-        ['Pick a part (1–9) and click the field to place it.', ''],
+        ['Pick a part (0–9) and click the field to place it.', ''],
         ['Drag tool (Q): grab a body and fling it.', ''],
         ['Erase (E): click a body to remove it.', ''],
         ['Rope (W): click two points to tie a rope — a body, a pin,', ''],
         ['or empty space. Right-click or Esc cancels the first point.', ''],
         ['Pin (8): a fixed anchor for ropes. Fan (9): blows wind;', ''],
         ['rotate it with R / F or the mouse wheel before placing.', ''],
-        ['R / F or mouse wheel: rotate the part you are placing.', ''],
+        ['Magnet (0): pulls metal wheels toward it within its ring.', ''],
         ['G: gravity Normal → Low → Zero.  S: slow motion.', ''],
         ['T: grid snap.  Z: undo.  C: clear the field.', ''],
         ['Tab: switch challenge.  M: mute.  H: close this panel.', ''],
@@ -729,16 +761,17 @@ export function createRenderer(canvas) {
         ['Bridge the Gap — roll a wheel across to the far flag.', ''],
         ['Swing the Ball — drag the hanging ball and let it swing', ''],
         ['into the ring, or blow it in with a fan.', ''],
+        ['Magnet Lift — place magnets to pull the wheel into the ring.', ''],
         ['Free Play — no goal, just build and break things.', ''],
       ];
       ctx.font = '15px system-ui, sans-serif';
       lines.forEach((line, i) => {
-        ctx.fillStyle = line[0].startsWith('Topple') || line[0].startsWith('Ring') || line[0].startsWith('Bridge') || line[0].startsWith('Free') || line[0] === 'Challenges:' ? COLORS.accent : COLORS.ink;
-        ctx.fillText(line[0], px, 210 + i * 26);
+        ctx.fillStyle = line[0].startsWith('Topple') || line[0].startsWith('Ring') || line[0].startsWith('Bridge') || line[0].startsWith('Swing') || line[0].startsWith('Magnet') || line[0].startsWith('Free') || line[0] === 'Challenges:' ? COLORS.accent : COLORS.ink;
+        ctx.fillText(line[0], px, 210 + i * 24);
       });
       ctx.fillStyle = COLORS.inkDim;
       ctx.font = '14px system-ui, sans-serif';
-      ctx.fillText('Press H or Esc to close', px, 210 + lines.length * 26 + 10);
+      ctx.fillText('Press H or Esc to close', px, 210 + lines.length * 24 + 10);
     }
     // Challenge-complete banner.
     if (view.banner && view.time < view.banner.until) {
@@ -779,6 +812,19 @@ export function createRenderer(canvas) {
     // Goal ring under the bodies.
     for (const b of world.bodies()) {
       if (b.label === 'goal') drawGoalRing(b);
+    }
+    // Magnet range: a dashed circle so the pull radius reads at a glance.
+    for (const b of world.bodies()) {
+      if (b.plugin && b.plugin.part === 'magnet') {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 211, 77, 0.4)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 8]);
+        ctx.beginPath();
+        ctx.arc(b.position.x, b.position.y, b.plugin.range || 300, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
     // Finish zone for the bridge challenge.
     if (view.challenge && view.challenge.id === 'bridge') {
