@@ -1,16 +1,27 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
-// game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
-// modules, no library and no network request), and the program hands it in. It copies game/ and
-// screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Block Dodger, a
-// plain 2D canvas game where a paddle dodges falling blocks and catches coins, with a title screen,
-// score, lives and levels, game over and restart, flat colours and no sound. Build your own game
-// (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
-// in screenshots/ (the first by name is the cover) and run it.
+// Tumbleworks — a 2D physics sandbox for the make.fun "best physics sandbox game" bounty.
 //
-// Serve it locally with `node serve.ts`, then open http://localhost:8080.
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// The player builds structures and contraptions out of crates, planks, balls, wheels and
+// springs, then knocks them down, launches them, and tries to land balls in the goal ring.
+// The game itself is a set of plain files under game/ that a desktop browser opens and
+// plays with no network at all; all of its physics runs on a vendored copy of matter-js.
+//
+// This file is the entrypoint the grader runs. Its job is small and mechanical: gather
+// the two folders that make up the entry — game/ and screenshots/ — place copies of them
+// under the output directory, and ask the kit's buildDossier helper to turn them into
+// /output/dossier.json, the packaged description the judge works from. Nothing here
+// touches the game logic; it only assembles the submission.
+//
+// To try the game on your own machine, start the little static server in this repo and
+// open the page it prints:
+//
+//   node serve.ts            (then open http://localhost:8080 in a desktop browser)
+//
+// To see exactly what the grader would receive, point the output somewhere local and
+// run this file directly:
+//
+//   MAKEFUN_OUTPUT_DIR=out node main.ts
+//
+// The result lands in out/, with out/game, out/screenshots and out/dossier.json inside.
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
@@ -27,10 +38,10 @@ cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 
-// The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
-// scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
-// files, in all, or a path under game/ over 1000 bytes: game/ counts beside /output's own 1000-entry cap, its
-// screenshots/ and dossier.json).
+// These limits mirror the gate's own: how much source text the dossier may carry, how many
+// screenshots and how large each may be, and how far game/ may grow in files and bytes.
+// buildDossier refuses anything over a limit, so the numbers here are the entry's own
+// advance warning rather than a second, separate set of rules.
 const caps: DossierCaps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
@@ -38,6 +49,9 @@ const caps: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
+// Build the dossier now: buildDossier walks the copied folders, reads the source and the
+// screenshots, and hands back the exact JSON the judge will see. A refusal means no file
+// is written at all; the report below then explains what went wrong.
 try {
   writeFileSync(
     join(out, 'dossier.json'),
@@ -45,13 +59,14 @@ try {
   );
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
-  // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
-  // grader keeps a run's output from you, so a local run (above) is where you read this before you submit.
+  // A refusal names only the first problem buildDossier hit, so print the full list that
+  // refusalReport gathers and mark the run as failed. The grader keeps a run's output to
+  // itself, so this listing only ever surfaces on a local run like the one above.
   console.error(refusalReport(out, 'game', caps, err));
   process.exitCode = 1;
 }
 
-// ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
+// ---- refusal reporting: the full list of what a failed dossier build found, in plain lines ----
 
 /**
  * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
