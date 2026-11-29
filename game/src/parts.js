@@ -45,6 +45,12 @@ export function makePartBody(partId, x, y, angle) {
     body = Bodies.circle(x, y, part.size[0], { ...opts, isStatic: true });
     body.plugin = body.plugin || {};
     body.plugin.range = 300;
+  } else if (part.kind === 'vortex') {
+    // A vortex is a fixed gravity well: it never moves, it sucks
+    // everything toward it and swirls it around.
+    body = Bodies.circle(x, y, part.size[0], { ...opts, isStatic: true });
+    body.plugin = body.plugin || {};
+    body.plugin.range = 320;
   } else {
     body = Bodies.rectangle(x, y, part.size[0], part.size[1], opts);
   }
@@ -52,7 +58,7 @@ export function makePartBody(partId, x, y, angle) {
   body.plugin = body.plugin || {};
   body.plugin.part = partId;
   body.plugin.material = part.material;
-  if (part.kind === 'circle' || part.kind === 'pin' || part.kind === 'magnet') {
+  if (part.kind === 'circle' || part.kind === 'pin' || part.kind === 'magnet' || part.kind === 'vortex') {
     body.plugin.r = part.size[0];
   } else {
     body.plugin.w = part.size[0];

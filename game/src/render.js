@@ -13,8 +13,8 @@ export function layoutToolbar() {
   let x = 12;
   const y = TOOLBAR_Y + 10;
   for (const part of PARTS) {
-    buttons.push({ type: 'part', id: part.id, label: part.label, key: part.key, x, y, w: 72, h: 64 });
-    x += 78;
+    buttons.push({ type: 'part', id: part.id, label: part.label, key: part.key, x, y, w: 64, h: 64 });
+    x += 70;
   }
   for (const tool of TOOLS) {
     const w = tool.id === 'rope' ? 76 : 64;
@@ -356,6 +356,39 @@ export function createRenderer(canvas) {
     ctx.textBaseline = 'alphabetic';
   }
 
+  /** A vortex in local coordinates: a dark swirling well with a bright core. */
+  function drawVortex(ctx, r, time) {
+    // Dark disc.
+    const g = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r);
+    g.addColorStop(0, COLORS.vortexCore);
+    g.addColorStop(0.35, COLORS.vortexPurple);
+    g.addColorStop(1, COLORS.vortexDark);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(233, 213, 255, 0.8)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Three spiral arms, rotating with time.
+    ctx.strokeStyle = 'rgba(233, 213, 255, 0.85)';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i += 1) {
+      const a0 = time * 3 + (i / 3) * Math.PI * 2;
+      ctx.beginPath();
+      for (let t = 0; t <= 1; t += 0.1) {
+        const a = a0 + t * 2.2;
+        const rr = r * (0.15 + 0.75 * t);
+        const px = Math.cos(a) * rr;
+        const py = Math.sin(a) * rr;
+        if (t === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+  }
+
   /** A fan in local coordinates: it blows along +x. Blades spin with time. */
   function drawFan(ctx, r, time) {
     // Housing ring.
@@ -408,6 +441,7 @@ export function createRenderer(canvas) {
     else if (p.part === 'pin') drawPin(ctx, p.r);
     else if (p.part === 'fan') drawFan(ctx, Math.min(p.w, p.h) / 2, time);
     else if (p.part === 'magnet') drawMagnet(ctx, p.r);
+    else if (p.part === 'vortex') drawVortex(ctx, p.r, time);
     else if (p.material === 'glass') drawGlassBox(ctx, p.w, p.h, mat);
     else drawWoodBox(ctx, p.w || 58, p.h || 58, mat);
     ctx.restore();
@@ -522,6 +556,7 @@ export function createRenderer(canvas) {
         else if (part.id === 'pin') drawPin(ctx, 10);
         else if (part.id === 'fan') drawFan(ctx, 13, view.time);
         else if (part.id === 'magnet') drawMagnet(ctx, 13);
+        else if (part.id === 'vortex') drawVortex(ctx, 13, view.time);
         else if (part.material === 'glass') drawGlassBox(ctx, 26, 26, mat);
         else if (part.id === 'plank') drawWoodBox(ctx, 42, 9, mat);
         else drawWoodBox(ctx, 25, 25, mat);
@@ -681,6 +716,7 @@ export function createRenderer(canvas) {
     else if (part.id === 'pin') drawPin(ctx, part.size[0]);
     else if (part.id === 'fan') drawFan(ctx, Math.min(part.size[0], part.size[1]) / 2, view.time);
     else if (part.id === 'magnet') drawMagnet(ctx, part.size[0]);
+    else if (part.id === 'vortex') drawVortex(ctx, part.size[0], view.time);
     else if (part.material === 'glass') drawGlassBox(ctx, part.size[0], part.size[1], mat);
     else drawWoodBox(ctx, part.size[0], part.size[1], mat);
     ctx.restore();
@@ -709,9 +745,9 @@ export function createRenderer(canvas) {
       ctx.fillText('A physics sandbox: stack crates, roll wheels, launch balls,', FIELD_W / 2, 300);
       ctx.fillText('tie ropes to pins, blow things with fans, set off bombs —', FIELD_W / 2, 324);
       ctx.fillText('then topple the tower, sink the goal, bridge the gap, swing the ball,', FIELD_W / 2, 348);
-      ctx.fillText('and lift the wheel with magnets.', FIELD_W / 2, 372);
+      ctx.fillText('lift the wheel with magnets, and beat the Gauntlet.', FIELD_W / 2, 372);
       const rows = [
-        ['0–9  pick a part', 'Q  drag bodies', 'E  erase'],
+        ['0–9, B  pick a part', 'Q  drag bodies', 'E  erase'],
         ['W  tie a rope', 'R / F  rotate', 'G  gravity'],
         ['S  slow motion', 'T  grid snap', 'Z  undo'],
         ['C  clear', 'Tab  next challenge', 'H  help'],
@@ -750,7 +786,7 @@ export function createRenderer(canvas) {
         ['or empty space. Right-click or Esc cancels the first point.', ''],
         ['Pin (8): a fixed anchor for ropes. Fan (9): blows wind;', ''],
         ['rotate it with R / F or the mouse wheel before placing.', ''],
-        ['Magnet (0): pulls metal wheels toward it within its ring.', ''],
+        ['Magnet (0): pulls metal wheels toward it. Vortex (B): sucks everything in.', ''],
         ['G: gravity Normal → Low → Zero.  S: slow motion.', ''],
         ['T: grid snap.  Z: undo.  C: clear the field.', ''],
         ['Tab: switch challenge.  M: mute.  H: close this panel.', ''],
@@ -762,16 +798,17 @@ export function createRenderer(canvas) {
         ['Swing the Ball — drag the hanging ball and let it swing', ''],
         ['into the ring, or blow it in with a fan.', ''],
         ['Magnet Lift — place magnets to pull the wheel into the ring.', ''],
+        ['The Gauntlet — bridge, roll across, then magnet-lift the wheel in (+200).', ''],
         ['Free Play — no goal, just build and break things.', ''],
       ];
       ctx.font = '15px system-ui, sans-serif';
       lines.forEach((line, i) => {
-        ctx.fillStyle = line[0].startsWith('Topple') || line[0].startsWith('Ring') || line[0].startsWith('Bridge') || line[0].startsWith('Swing') || line[0].startsWith('Magnet') || line[0].startsWith('Free') || line[0] === 'Challenges:' ? COLORS.accent : COLORS.ink;
-        ctx.fillText(line[0], px, 210 + i * 24);
+        ctx.fillStyle = line[0].startsWith('Topple') || line[0].startsWith('Ring') || line[0].startsWith('Bridge') || line[0].startsWith('Swing') || line[0].startsWith('Magnet') || line[0].startsWith('The Gauntlet') || line[0].startsWith('Free') || line[0] === 'Challenges:' ? COLORS.accent : COLORS.ink;
+        ctx.fillText(line[0], px, 210 + i * 23);
       });
       ctx.fillStyle = COLORS.inkDim;
       ctx.font = '14px system-ui, sans-serif';
-      ctx.fillText('Press H or Esc to close', px, 210 + lines.length * 24 + 10);
+      ctx.fillText('Press H or Esc to close', px, 210 + lines.length * 23 + 4);
     }
     // Challenge-complete banner.
     if (view.banner && view.time < view.banner.until) {
@@ -822,6 +859,19 @@ export function createRenderer(canvas) {
         ctx.setLineDash([6, 8]);
         ctx.beginPath();
         ctx.arc(b.position.x, b.position.y, b.plugin.range || 300, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    // Vortex range: a dashed purple circle so the pull radius reads.
+    for (const b of world.bodies()) {
+      if (b.plugin && b.plugin.part === 'vortex') {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(196, 181, 253, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 8]);
+        ctx.beginPath();
+        ctx.arc(b.position.x, b.position.y, b.plugin.range || 320, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }

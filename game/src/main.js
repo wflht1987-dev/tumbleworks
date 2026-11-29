@@ -10,7 +10,7 @@ import {
   ACTION_CHALLENGE, ACTION_CLEAR, ACTION_GRAVITY, ACTION_HELP,
   ACTION_MUTE, ACTION_PAUSE, ACTION_SLOWMO, ACTION_UNDO, createInput,
 } from './input.js';
-import { createRenderer } from './render.js';
+import { createRenderer, layoutToolbar } from './render.js';
 import { CHALLENGES, makeChallenge } from './scenes.js';
 import { stageShot } from './shots.js';
 import { isMuted, playClick, toggleMute } from './audio.js';
@@ -32,7 +32,7 @@ const effects = world.effects;
 const renderer = createRenderer(canvas);
 const input = createInput(canvas, world);
 // Debug handle for headless smoke tests (does not affect play).
-window.__tumble = { world, input, effects };
+window.__tumble = { world, input, effects, layoutToolbar };
 
 let screen = 'title';
 let screenBeforeHelp = 'title';

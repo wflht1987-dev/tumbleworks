@@ -186,6 +186,57 @@ function magnetChallenge() {
   };
 }
 
+function gauntletChallenge() {
+  let ring = null;
+  // The capstone: two skills in one run. A wheel sits on a high ledge
+  // with a 120 px gap to the far ledge — bridge it with a plank, roll the
+  // wheel across, then place a magnet near the gold ring above the far
+  // ledge to lift the wheel in. Worth +200 because it takes both tricks.
+  const WHEEL = { x: 520, y: 350 };
+  const RING = { x: 790, y: 240 };
+  return {
+    id: 'gauntlet',
+    name: 'The Gauntlet',
+    goal: 'Bridge the gap, roll across, then magnet-lift the wheel into the ring',
+    setup(world) {
+      // Two floating ledges with a 120 px gap; one 150 px plank spans it.
+      for (const [x] of [[520], [790]]) {
+        const ledge = Bodies.rectangle(x, 380, 150, 18, {
+          isStatic: true, label: 'part:plank', friction: 0.4,
+        });
+        ledge.plugin = { part: 'plank', material: 'wood', w: 150, h: 18 };
+        Composite.add(world.engine.world, ledge);
+      }
+      world.spawnPart('wheel', WHEEL.x, WHEEL.y, 0);
+      ring = makeGoalRing(RING.x, RING.y, 46);
+      Composite.add(world.engine.world, ring);
+    },
+    check(world) {
+      // Half the progress for crossing the gap, half for ring proximity.
+      // Done when the wheel gets within 85 px of the ring: a wheel that
+      // just rests against a magnet placed on the ring stops ~58 px out,
+      // so the ring sensor alone would miss a gentle lift, while a wheel
+      // merely sitting on the far ledge is 101 px away and cannot fluke it.
+      let cross = 0;
+      let near = 0;
+      let best = Infinity;
+      for (const b of world.dynamicBodies()) {
+        if (b.plugin && b.plugin.part === 'wheel') {
+          cross = Math.max(0, Math.min(1, (b.position.x - 520) / 270));
+          const d = Math.hypot(b.position.x - ring.position.x, b.position.y - ring.position.y);
+          best = Math.min(best, d);
+          near = Math.max(0, 1 - d / 200);
+        }
+      }
+      if (best < 85) {
+        return { progress: 1, done: true, points: 200, title: 'Gauntlet Cleared! +200', x: 790, y: 240 };
+      }
+      // The world also scores the actual goal on the sensor collision (+200).
+      return { progress: 0.5 * cross + 0.5 * near, done: false };
+    },
+  };
+}
+
 function freePlay() {
   return {
     id: 'free',
@@ -198,7 +249,7 @@ function freePlay() {
   };
 }
 
-export const CHALLENGES = [towerChallenge, goalChallenge, bridgeChallenge, swingChallenge, magnetChallenge, freePlay];
+export const CHALLENGES = [towerChallenge, goalChallenge, bridgeChallenge, swingChallenge, magnetChallenge, gauntletChallenge, freePlay];
 
 export function makeChallenge(index) {
   return CHALLENGES[index % CHALLENGES.length]();

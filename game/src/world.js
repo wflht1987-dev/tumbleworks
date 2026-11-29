@@ -208,12 +208,17 @@ export function createWorld(effects) {
       const goalBody = bodyA.label === 'goal' ? bodyA : bodyB.label === 'goal' ? bodyB : null;
       const other = goalBody === bodyA ? bodyB : bodyA;
       if (goalBody && other.plugin && (other.plugin.part === 'ball' || other.plugin.part === 'wheel')) {
-        if (state.challenge && (state.challenge.id === 'goal' || state.challenge.id === 'swing' || state.challenge.id === 'magnet') && !state.challengeDone) {
+        if (state.challenge && (state.challenge.id === 'goal' || state.challenge.id === 'swing' || state.challenge.id === 'magnet' || state.challenge.id === 'gauntlet') && !state.challengeDone) {
           state.challengeDone = true;
-          addScore(100, goalBody.position.x, goalBody.position.y - 60, '+100 GOAL!');
+          const points = state.challenge.id === 'gauntlet' ? 200 : 100;
+          const title = state.challenge.id === 'swing' ? 'Swung In! +100'
+            : state.challenge.id === 'magnet' ? 'Magnet Lift! +100'
+            : state.challenge.id === 'gauntlet' ? 'Gauntlet Cleared! +200'
+            : 'Goal! +100';
+          addScore(points, goalBody.position.x, goalBody.position.y - 60, `+${points} GOAL!`);
           effects.spawnConfetti(goalBody.position.x, goalBody.position.y);
           playChime();
-          events.push({ type: 'challengeDone', id: state.challenge.id, title: state.challenge.id === 'swing' ? 'Swung In! +100' : state.challenge.id === 'magnet' ? 'Magnet Lift! +100' : 'Goal! +100' });
+          events.push({ type: 'challengeDone', id: state.challenge.id, title });
         }
         continue;
       }
@@ -307,11 +312,47 @@ export function createWorld(effects) {
     }
   }
 
+  /** Vortexes suck: each one pulls every dynamic body within its range
+   *  toward it, with a sideways swirl so things spiral in instead of
+   *  dropping straight down. Unlike magnets, this works on everything. */
+  function applyVortex() {
+    const wells = bodies().filter((b) => b.plugin && b.plugin.part === 'vortex');
+    if (!wells.length) return;
+    for (const well of wells) {
+      const range = well.plugin.range || 320;
+      const wx = well.position.x;
+      const wy = well.position.y;
+      for (const b of dynamicBodies()) {
+        const dx = wx - b.position.x;
+        const dy = wy - b.position.y;
+        const d = Math.hypot(dx, dy);
+        if (d >= range || d < 1) continue;
+        // Inward pull plus a perpendicular swirl; the pull uses a
+        // squared falloff so it still beats gravity from ~200 px out and
+        // things visibly spiral in instead of stalling at the edge.
+        const fall = 1 - (d / range) * (d / range);
+        const inward = 0.0022 * b.mass * fall;
+        const swirl = 0.0011 * b.mass * (1 - d / range);
+        Sleeping.set(b, false);
+        Body.applyForce(b, b.position, {
+          x: (dx / d) * inward - (dy / d) * swirl,
+          y: (dy / d) * inward + (dx / d) * swirl,
+        });
+        // A violet streak spiralling toward the well, a few ticks apart.
+        if (windTick % 5 === 0) {
+          const a = Math.atan2(dy, dx) + 0.6;
+          effects.spawnWind(b.position.x, b.position.y, a, '#c4b5fd');
+        }
+      }
+    }
+  }
+
   /** One fixed 1/60 s step. Returns the events queued during it. */
   function step() {
     Engine.update(engine, 1000 / 60);
     applyWind();
     applyMagnetism();
+    applyVortex();
     const dt = 1 / 60;
     for (const b of dynamicBodies()) {
       if (b.plugin && b.plugin.part === 'bomb') {

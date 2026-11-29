@@ -50,7 +50,7 @@ export function stageShot(name, world, effects, input) {
 
   if (name === 'vehicle') {
     world.clearAll();
-    const challenge = makeChallenge(5);
+    const challenge = makeChallenge(6);
     world.setChallenge(challenge);
     // A ramp sloping down to the right, a cart on top of it, crates to crash into.
     const ramp = Bodies.rectangle(450, 610, 460, 20, {

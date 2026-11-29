@@ -212,7 +212,7 @@ export function createInput(canvas, world) {
       actions |= ACTION_CHALLENGE;
       return;
     }
-    const part = PARTS.find((p) => p.key === e.key);
+    const part = PARTS.find((p) => p.key === e.key.toLowerCase());
     if (part) {
       selectedPart = part.id;
       selectedTool = null;
