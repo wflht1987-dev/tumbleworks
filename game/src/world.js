@@ -208,13 +208,14 @@ export function createWorld(effects) {
       const goalBody = bodyA.label === 'goal' ? bodyA : bodyB.label === 'goal' ? bodyB : null;
       const other = goalBody === bodyA ? bodyB : bodyA;
       if (goalBody && other.plugin && (other.plugin.part === 'ball' || other.plugin.part === 'wheel')) {
-        if (state.challenge && (state.challenge.id === 'goal' || state.challenge.id === 'swing' || state.challenge.id === 'magnet' || state.challenge.id === 'gauntlet' || state.challenge.id === 'vortex') && !state.challengeDone) {
+        if (state.challenge && (state.challenge.id === 'goal' || state.challenge.id === 'swing' || state.challenge.id === 'magnet' || state.challenge.id === 'gauntlet' || state.challenge.id === 'vortex' || state.challenge.id === 'balloon') && !state.challengeDone) {
           state.challengeDone = true;
           const points = state.challenge.id === 'gauntlet' ? 200 : 100;
           const title = state.challenge.id === 'swing' ? 'Swung In! +100'
             : state.challenge.id === 'magnet' ? 'Magnet Lift! +100'
             : state.challenge.id === 'gauntlet' ? 'Gauntlet Cleared! +200'
             : state.challenge.id === 'vortex' ? 'Sucked In! +100'
+            : state.challenge.id === 'balloon' ? 'Floated In! +100'
             : 'Goal! +100';
           addScore(points, goalBody.position.x, goalBody.position.y - 60, `+${points} GOAL!`);
           effects.spawnConfetti(goalBody.position.x, goalBody.position.y);

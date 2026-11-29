@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/wflht1987-dev/tumbleworks/rank.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
 [![reward](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/wflht1987-dev/tumbleworks/reward.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
 
-Tumbleworks is a 2D physics sandbox game and a make.fun bounty entry: "Make the best physics sandbox game". Build with crates, planks, bouncy balls, heavy wheels, glass panes, spring pads and bombs — then break what you built. Tie ropes between bodies, pins and fixed points, anchor them with pins, blow things around with fans, pull metal wheels with magnets, suck everything into a vortex, and float loads up with balloons. Seven challenges give the sandbox goals: topple the tower, sink a ball in the golden ring, bridge the gap with a plank so a wheel can roll across to the finish zone, swing a ball on a rope into the ring, lift a wheel into the ring with magnets, suck a ball into the ring with a vortex, and the Gauntlet — bridge the gap, roll across, then magnet-lift the wheel into the ring. Or pick Free Play and just make a mess.
+Tumbleworks is a 2D physics sandbox game and a make.fun bounty entry: "Make the best physics sandbox game". Build with crates, planks, bouncy balls, heavy wheels, glass panes, spring pads and bombs — then break what you built. Tie ropes between bodies, pins and fixed points, anchor them with pins, blow things around with fans, pull metal wheels with magnets, suck everything into a vortex, and float loads up with balloons. Eight challenges give the sandbox goals: topple the tower, sink a ball in the golden ring, bridge the gap with a plank so a wheel can roll across to the finish zone, swing a ball on a rope into the ring, lift a wheel into the ring with magnets, suck a ball into the ring with a vortex, float a ball up into the ring with balloons, and the Gauntlet — bridge the gap, roll across, then magnet-lift the wheel into the ring. Or pick Free Play and just make a mess.
 
 ## Run it
 
@@ -53,7 +53,7 @@ node serve.ts
 - `game/src/config.js` — field size, palette, part and material tables.
 - `game/src/world.js` — the matter-js engine: collisions, bombs, scoring, undo.
 - `game/src/parts.js` — part factory, cart and tower builders, goal ring.
-- `game/src/scenes.js` — the seven challenges plus free play.
+- `game/src/scenes.js` — the eight challenges plus free play.
 - `game/src/input.js` — mouse, keyboard and toolbar input.
 - `game/src/render.js` — all drawing: sky, textured materials, toolbar, HUD.
 - `game/src/effects.js` — particles, floating score text, screen shake.

@@ -276,6 +276,50 @@ function vortexChallenge() {
   };
 }
 
+function balloonChallenge() {
+  let ring = null;
+  // The balloon's own challenge: a ball rests at the bottom of a shaft,
+  // a gold ring 434 px above it. Tie one or two balloons (V) to the ball
+  // with ropes (W) and they float it up into the ring. The shaft matters:
+  // a lone balloon's first-tick rope shove flings it sideways and the
+  // ball then pendulums across the whole field (live probe: the ball
+  // wandered to x=164–513 and never crossed the ring in 20 s), so two
+  // static planks keep the lift on the ring's line. (Probe: one balloon
+  // carries the ball from the ground to ring height in ~3 s.)
+  const BALL = { x: 640, y: GROUND_Y - 26 };
+  const RING = { x: 640, y: 240 };
+  return {
+    id: 'balloon',
+    name: 'Balloon Lift',
+    goal: 'Tie balloons (V) to the ball with ropes (W) and float it up the shaft into the ring',
+    setup(world) {
+      // Shaft walls: 160 px gap, ball and balloon both fit with room.
+      for (const [x] of [[551], [729]]) {
+        const wall = Bodies.rectangle(x, 450, 18, 500, {
+          isStatic: true, label: 'part:plank', friction: 0.4,
+        });
+        wall.plugin = { part: 'plank', material: 'wood', w: 18, h: 500 };
+        Composite.add(world.engine.world, wall);
+      }
+      world.spawnPart('ball', BALL.x, BALL.y, 0);
+      ring = makeGoalRing(RING.x, RING.y, 46);
+      Composite.add(world.engine.world, ring);
+    },
+    check(world) {
+      // Progress: how close the nearest ball is to the ring.
+      let best = 1;
+      for (const b of world.dynamicBodies()) {
+        if (b.plugin && b.plugin.part === 'ball') {
+          const d = Math.hypot(b.position.x - ring.position.x, b.position.y - ring.position.y);
+          best = Math.min(best, d / 600);
+        }
+      }
+      // The world scores the actual goal on the sensor collision.
+      return { progress: 1 - best, done: false };
+    },
+  };
+}
+
 function freePlay() {
   return {
     id: 'free',
@@ -288,7 +332,7 @@ function freePlay() {
   };
 }
 
-export const CHALLENGES = [towerChallenge, goalChallenge, bridgeChallenge, swingChallenge, magnetChallenge, gauntletChallenge, vortexChallenge, freePlay];
+export const CHALLENGES = [towerChallenge, goalChallenge, bridgeChallenge, swingChallenge, magnetChallenge, gauntletChallenge, vortexChallenge, balloonChallenge, freePlay];
 
 export function makeChallenge(index) {
   return CHALLENGES[index % CHALLENGES.length]();
