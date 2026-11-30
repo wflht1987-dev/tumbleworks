@@ -141,6 +141,9 @@ export function stageShot(name, world, effects, input) {
       { body: liftCrate, local: { x: 0, y: 0 } },
     );
   }
+  // Bumpers with a ball about to drop on them: the new mechanic in frame.
+  for (const [x, y] of [[950, 350], [1060, 430], [880, 450]]) world.spawnPart('bumper', x, y, 0);
+  world.spawnPart('ball', 1000, 120, 0);
   input.selectTool('rope');
   return { banner: null, best: Math.max(world.state.score, 0) };
 }

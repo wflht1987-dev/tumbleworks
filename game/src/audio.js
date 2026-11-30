@@ -105,3 +105,9 @@ export function playChime() {
 export function playSpring() {
   tone(240, 0.12, 'square', 0.12, 720);
 }
+
+/** Pinball blip: pitch climbs with the combo step (pentatonic-ish). */
+export function playBumper(step) {
+  const s = Math.min(Math.max(step, 1), 8);
+  tone(440 * Math.pow(2, (s - 1) * 2 / 12), 0.09, 'triangle', 0.22, 660 * Math.pow(2, (s - 1) * 2 / 12));
+}

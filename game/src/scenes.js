@@ -320,6 +320,44 @@ function balloonChallenge() {
   };
 }
 
+function pinballChallenge() {
+  let ring = null;
+  // The bumper's own challenge: a ball drops from the top through a
+  // field of six bumpers into the gold ring. Every bounce scores (with
+  // a combo), so even a miss feels rewarding; the ring is worth +150.
+  const BALL = { x: 640, y: 90 };
+  const RING = { x: 640, y: 620 };
+  const POSTS = [[500, 300], [640, 250], [780, 300], [560, 430], [720, 430], [640, 540]];
+  return {
+    id: 'pinball',
+    name: 'Pinball',
+    goal: 'Drop the ball through the bumpers into the ring — every bounce scores',
+    setup(world) {
+      for (const [x, y] of POSTS) {
+        const post = Bodies.circle(x, y, 30, { isStatic: true, label: 'part:bumper', restitution: 1.35, friction: 0.2 });
+        post.plugin = { part: 'bumper', material: 'bumper', r: 30 };
+        // matter-js zeroes restitution on static bodies at creation; re-apply.
+        post.restitution = 1.35;
+        post.friction = 0.2;
+        Composite.add(world.engine.world, post);
+      }
+      world.spawnPart('ball', BALL.x, BALL.y, 0);
+      ring = makeGoalRing(RING.x, RING.y, 46);
+      Composite.add(world.engine.world, ring);
+    },
+    check(world) {
+      let best = 1;
+      for (const b of world.dynamicBodies()) {
+        if (b.plugin && b.plugin.part === 'ball') {
+          const d = Math.hypot(b.position.x - ring.position.x, b.position.y - ring.position.y);
+          best = Math.min(best, d / 600);
+        }
+      }
+      return { progress: 1 - best, done: false };
+    },
+  };
+}
+
 function freePlay() {
   return {
     id: 'free',
@@ -332,7 +370,7 @@ function freePlay() {
   };
 }
 
-export const CHALLENGES = [towerChallenge, goalChallenge, bridgeChallenge, swingChallenge, magnetChallenge, gauntletChallenge, vortexChallenge, balloonChallenge, freePlay];
+export const CHALLENGES = [towerChallenge, goalChallenge, bridgeChallenge, swingChallenge, magnetChallenge, gauntletChallenge, vortexChallenge, balloonChallenge, pinballChallenge, freePlay];
 
 export function makeChallenge(index) {
   return CHALLENGES[index % CHALLENGES.length]();

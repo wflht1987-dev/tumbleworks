@@ -3,7 +3,7 @@
 // undo, and the hooks the challenge scenes use to score.
 import { FIELD_W, FIELD_H, GROUND_Y, HUD_H } from './config.js';
 import { makePartBody, makeRope } from './parts.js';
-import { playBoom, playChime, playSpring, playThud } from './audio.js';
+import { playBoom, playBumper, playChime, playSpring, playThud } from './audio.js';
 
 const { Engine, Bodies, Body, Composite, Events, Sleeping } = window.Matter;
 
@@ -40,6 +40,8 @@ export function createWorld(effects) {
   const ropes = new Map();
   let ropeSeq = 0;
   let lastImpactScoreAt = 0;
+  let lastBumperAt = 0;
+  let bumperCombo = 0;
   let windTick = 0;
 
   function bodies() {
@@ -208,14 +210,15 @@ export function createWorld(effects) {
       const goalBody = bodyA.label === 'goal' ? bodyA : bodyB.label === 'goal' ? bodyB : null;
       const other = goalBody === bodyA ? bodyB : bodyA;
       if (goalBody && other.plugin && (other.plugin.part === 'ball' || other.plugin.part === 'wheel')) {
-        if (state.challenge && (state.challenge.id === 'goal' || state.challenge.id === 'swing' || state.challenge.id === 'magnet' || state.challenge.id === 'gauntlet' || state.challenge.id === 'vortex' || state.challenge.id === 'balloon') && !state.challengeDone) {
+        if (state.challenge && (state.challenge.id === 'goal' || state.challenge.id === 'swing' || state.challenge.id === 'magnet' || state.challenge.id === 'gauntlet' || state.challenge.id === 'vortex' || state.challenge.id === 'balloon' || state.challenge.id === 'pinball') && !state.challengeDone) {
           state.challengeDone = true;
-          const points = state.challenge.id === 'gauntlet' ? 200 : 100;
+          const points = state.challenge.id === 'gauntlet' ? 200 : state.challenge.id === 'pinball' ? 150 : 100;
           const title = state.challenge.id === 'swing' ? 'Swung In! +100'
             : state.challenge.id === 'magnet' ? 'Magnet Lift! +100'
             : state.challenge.id === 'gauntlet' ? 'Gauntlet Cleared! +200'
             : state.challenge.id === 'vortex' ? 'Sucked In! +100'
             : state.challenge.id === 'balloon' ? 'Floated In! +100'
+            : state.challenge.id === 'pinball' ? 'Pinball! +150'
             : 'Goal! +100';
           addScore(points, goalBody.position.x, goalBody.position.y - 60, `+${points} GOAL!`);
           effects.spawnConfetti(goalBody.position.x, goalBody.position.y);
@@ -232,6 +235,24 @@ export function createWorld(effects) {
       // A hard hit shortens a bomb's fuse.
       for (const b of [bodyA, bodyB]) {
         if (b.plugin && b.plugin.part === 'bomb' && speed > 5) b.plugin.fuse = Math.min(b.plugin.fuse ?? 1.4, 0.12);
+      }
+
+      // A body hitting a bumper pings: flash, rising blip, combo points.
+      const bumper = bodyA.plugin && bodyA.plugin.part === 'bumper' ? bodyA
+        : bodyB.plugin && bodyB.plugin.part === 'bumper' ? bodyB : null;
+      if (bumper && speed > 2) {
+        const otherB = bumper === bodyA ? bodyB : bodyA;
+        if (!otherB.isStatic && !otherB.isSensor) {
+          const nowB = performance.now();
+          bumperCombo = (nowB - lastBumperAt < 1500) ? Math.min(8, bumperCombo + 1) : 1;
+          lastBumperAt = nowB;
+          const pts = 5 * bumperCombo;
+          addScore(pts, support.x, support.y - 24, bumperCombo > 1 ? `+${pts} x${bumperCombo}` : `+${pts}`);
+          effects.spawnBurst(support.x, support.y, { count: 10, speed: 220, size: 5, colors: ['#ff5d8f', '#ffe066', '#f5efe2'] });
+          bumper.plugin.lastHit = nowB;
+          playBumper(bumperCombo);
+          continue; // the ping replaces the generic thud for this hit
+        }
       }
 
       if (speed < 3.5) continue;

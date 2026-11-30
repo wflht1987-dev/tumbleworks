@@ -57,6 +57,16 @@ export function makePartBody(partId, x, y, angle) {
     // it can carry that load up with it. High air drag keeps the rise
     // graceful instead of rocketing to the ceiling.
     body = Bodies.circle(x, y, part.size[0], { ...opts, frictionAir: 0.05 });
+  } else if (part.kind === 'bumper') {
+    // A bumper is a fixed pinball post: it never moves, it bounces
+    // everything off it harder than it arrived (restitution 1.35).
+    body = Bodies.circle(x, y, part.size[0], { ...opts, isStatic: true });
+    // matter-js zeroes restitution (and forces friction to 1) on static
+    // bodies at creation, so re-apply the material values afterwards —
+    // otherwise the post would bounce like a plain wall.
+    body.restitution = opts.restitution;
+    body.friction = opts.friction;
+    body.frictionStatic = opts.frictionStatic;
   } else {
     body = Bodies.rectangle(x, y, part.size[0], part.size[1], opts);
   }
@@ -64,7 +74,7 @@ export function makePartBody(partId, x, y, angle) {
   body.plugin = body.plugin || {};
   body.plugin.part = partId;
   body.plugin.material = part.material;
-  if (part.kind === 'circle' || part.kind === 'pin' || part.kind === 'magnet' || part.kind === 'vortex' || part.kind === 'balloon') {
+  if (part.kind === 'circle' || part.kind === 'pin' || part.kind === 'magnet' || part.kind === 'vortex' || part.kind === 'balloon' || part.kind === 'bumper') {
     body.plugin.r = part.size[0];
   } else {
     body.plugin.w = part.size[0];

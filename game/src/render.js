@@ -13,8 +13,8 @@ export function layoutToolbar() {
   let x = 12;
   const y = TOOLBAR_Y + 10;
   for (const part of PARTS) {
-    buttons.push({ type: 'part', id: part.id, label: part.label, key: part.key, x, y, w: 60, h: 64 });
-    x += 66;
+    buttons.push({ type: 'part', id: part.id, label: part.label, key: part.key, x, y, w: 56, h: 64 });
+    x += 61;
   }
   for (const tool of TOOLS) {
     const w = tool.id === 'rope' ? 76 : 64;
@@ -424,6 +424,44 @@ export function createRenderer(canvas) {
     ctx.stroke();
   }
 
+  /** A bumper in local coordinates: a bright pinball post that flashes on a hit. */
+  function drawBumper(ctx, r, time, lastHit) {
+    const g = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.1, 0, 0, r);
+    g.addColorStop(0, COLORS.bumperLight);
+    g.addColorStop(0.55, COLORS.bumperPink);
+    g.addColorStop(1, COLORS.bumperDark);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(90, 15, 35, 0.6)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Bright core.
+    ctx.fillStyle = COLORS.bumperCore;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.32, 0, Math.PI * 2);
+    ctx.fill();
+    // Shine.
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(-r * 0.35, -r * 0.45, r * 0.22, r * 0.13, -0.6, 0, Math.PI * 2);
+    ctx.fill();
+    // A hit flashes an expanding ring that fades over 180 ms.
+    // lastHit is stamped with performance.now() in the world, so the
+    // age is measured on that same clock, not on game time.
+    if (lastHit) {
+      const age = performance.now() - lastHit;
+      if (age >= 0 && age < 180) {
+        ctx.strokeStyle = `rgba(255, 179, 200, ${1 - age / 180})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 6 + age * 0.25, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }
+
   /** A fan in local coordinates: it blows along +x. Blades spin with time. */
   function drawFan(ctx, r, time) {
     // Housing ring.
@@ -478,6 +516,7 @@ export function createRenderer(canvas) {
     else if (p.part === 'magnet') drawMagnet(ctx, p.r);
     else if (p.part === 'vortex') drawVortex(ctx, p.r, time);
     else if (p.part === 'balloon') drawBalloon(ctx, p.r, time);
+    else if (p.part === 'bumper') drawBumper(ctx, p.r, time, p.lastHit);
     else if (p.material === 'glass') drawGlassBox(ctx, p.w, p.h, mat);
     else drawWoodBox(ctx, p.w || 58, p.h || 58, mat);
     ctx.restore();
@@ -594,6 +633,7 @@ export function createRenderer(canvas) {
         else if (part.id === 'magnet') drawMagnet(ctx, 13);
         else if (part.id === 'vortex') drawVortex(ctx, 13, view.time);
         else if (part.id === 'balloon') drawBalloon(ctx, 13, view.time);
+        else if (part.id === 'bumper') drawBumper(ctx, 13, view.time, 0);
         else if (part.material === 'glass') drawGlassBox(ctx, 26, 26, mat);
         else if (part.id === 'plank') drawWoodBox(ctx, 42, 9, mat);
         else drawWoodBox(ctx, 25, 25, mat);
@@ -755,6 +795,7 @@ export function createRenderer(canvas) {
     else if (part.id === 'magnet') drawMagnet(ctx, part.size[0]);
     else if (part.id === 'vortex') drawVortex(ctx, part.size[0], view.time);
     else if (part.id === 'balloon') drawBalloon(ctx, part.size[0], view.time);
+    else if (part.id === 'bumper') drawBumper(ctx, part.size[0], view.time, 0);
     else if (part.material === 'glass') drawGlassBox(ctx, part.size[0], part.size[1], mat);
     else drawWoodBox(ctx, part.size[0], part.size[1], mat);
     ctx.restore();
@@ -784,9 +825,9 @@ export function createRenderer(canvas) {
       ctx.fillText('tie ropes to pins, blow things with fans, set off bombs —', FIELD_W / 2, 318);
       ctx.fillText('float loads with balloons, suck things in with vortexes,', FIELD_W / 2, 340);
       ctx.fillText('then topple the tower, sink the goal, bridge the gap, swing the ball,', FIELD_W / 2, 362);
-      ctx.fillText('lift the wheel with magnets, clear the Vortex Lift, beat the Gauntlet.', FIELD_W / 2, 384);
+      ctx.fillText('lift the wheel with magnets, clear the Vortex Lift, pinball off bumpers, beat the Gauntlet.', FIELD_W / 2, 384);
       const rows = [
-        ['0–9, B, V  pick a part', 'Q  drag bodies', 'E  erase'],
+        ['0–9, B, V, N  pick a part', 'Q  drag bodies', 'E  erase'],
         ['W  tie a rope', 'R / F  rotate', 'G  gravity'],
         ['S  slow motion', 'T  grid snap', 'Z  undo'],
         ['C  clear', 'Tab  next challenge', 'H  help'],
@@ -827,6 +868,7 @@ export function createRenderer(canvas) {
         ['rotate it with R / F or the mouse wheel before placing.', ''],
         ['Magnet (0): pulls metal wheels toward it. Vortex (B): sucks everything in.', ''],
         ['Balloon (V): floats up — tie it to a load with a rope to lift it.', ''],
+        ['Bumper (N): super-bouncy — balls ping off it, and quick hits combo for more points.', ''],
         ['G: gravity Normal → Low → Zero.  S: slow motion.', ''],
         ['T: grid snap.  Z: undo.  C: clear the field.', ''],
         ['Tab: switch challenge.  M: mute.  H: close this panel.', ''],
@@ -839,11 +881,12 @@ export function createRenderer(canvas) {
         ['Magnet Lift — place magnets to pull the wheel into the ring.', ''],
         ['Vortex Lift — place a vortex near the ring to suck the ball in.', ''],
         ['The Gauntlet — bridge, roll across, then magnet-lift the wheel in (+200).', ''],
+        ['Pinball — drop the ball through the bumpers into the ring (+150).', ''],
         ['Free Play — no goal, just build and break things.', ''],
       ];
       ctx.font = '15px system-ui, sans-serif';
       lines.forEach((line, i) => {
-        ctx.fillStyle = line[0].startsWith('Topple') || line[0].startsWith('Ring') || line[0].startsWith('Bridge') || line[0].startsWith('Swing') || line[0].startsWith('Magnet') || line[0].startsWith('Vortex') || line[0].startsWith('The Gauntlet') || line[0].startsWith('Free') || line[0] === 'Challenges:' ? COLORS.accent : COLORS.ink;
+        ctx.fillStyle = line[0].startsWith('Topple') || line[0].startsWith('Ring') || line[0].startsWith('Bridge') || line[0].startsWith('Swing') || line[0].startsWith('Magnet') || line[0].startsWith('Vortex') || line[0].startsWith('The Gauntlet') || line[0].startsWith('Pinball') || line[0].startsWith('Free') || line[0] === 'Challenges:' ? COLORS.accent : COLORS.ink;
         ctx.fillText(line[0], px, 210 + i * 22);
       });
       ctx.fillStyle = COLORS.inkDim;

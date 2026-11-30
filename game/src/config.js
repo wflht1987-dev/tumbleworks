@@ -44,6 +44,10 @@ export const COLORS = {
   balloonRed: '#e85d75',
   balloonDark: '#a83246',
   balloonLight: '#f7a8b8',
+  bumperPink: '#ff5d8f',
+  bumperDark: '#b8325f',
+  bumperLight: '#ffb3c8',
+  bumperCore: '#ffe066',
   ropeTan: '#c9a86a',
   ropeDark: '#8a6a3f',
   star: '#f5efe2',
@@ -67,6 +71,7 @@ export const PARTS = [
   { id: 'magnet', label: 'Magnet', key: '0', kind: 'magnet', size: [28], material: 'magnet', hint: 'Pulls metal wheels toward it' },
   { id: 'vortex', label: 'Vortex', key: 'b', kind: 'vortex', size: [30], material: 'vortex', hint: 'Sucks everything toward it' },
   { id: 'balloon', label: 'Balloon', key: 'v', kind: 'balloon', size: [26], material: 'balloon', hint: 'Floats up — tie it to a load to lift it' },
+  { id: 'bumper', label: 'Bumper', key: 'n', kind: 'bumper', size: [30], material: 'bumper', hint: 'Super-bouncy — balls ping off it for points' },
 ];
 
 /** Physics + look per material. */
@@ -82,6 +87,7 @@ export const MATERIALS = {
   magnet: { density: 0.001, friction: 0.4, frictionStatic: 0.6, restitution: 0.2, fill: '#d64541', dark: '#8f2f2f', light: '#e87a6a' },
   vortex: { density: 0.001, friction: 0.4, frictionStatic: 0.6, restitution: 0.2, fill: '#8b5cf6', dark: '#4c1d95', light: '#c4b5fd' },
   balloon: { density: 0.0004, friction: 0.3, frictionStatic: 0.4, restitution: 0.5, fill: '#e85d75', dark: '#a83246', light: '#f7a8b8' },
+  bumper: { density: 0.001, friction: 0.2, frictionStatic: 0.3, restitution: 1.35, fill: '#ff5d8f', dark: '#b8325f', light: '#ffb3c8' },
 };
 
 /** Tools on the toolbar besides the parts. */
